@@ -1,0 +1,99 @@
+package dev.acedia.mcsrpractice.gui.ui;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+
+import java.util.regex.Pattern;
+
+/** 説明文の行の頭に置くアイコン({icon:名前})。 */
+final class DocIcons {
+    private DocIcons() {
+    }
+
+    static final Pattern MARK = Pattern.compile("^\\{icon:([a-z_]+)\\}");
+    /** アイコンの一辺(練習の記録のシード値のアイコンと同じ) */
+    static final int SIZE = 8;
+    /** アイコンの行の高さ(文字の行と同じ) */
+    static final int ROW = 10;
+    /** 文字の左端(アイコンの左端から。練習の記録のシード値と同じ) */
+    static final int INDENT = 11;
+
+    /** 名前に対応するアイコン。知らない名前は null(その行は文字だけで出す) */
+    static UiModel.IconPainter get(String key) {
+        switch (key) {
+            case "chest":
+                return item(Items.CHEST);
+            case "gold_block":
+                return item(Items.GOLD_BLOCK);
+            case "iron_sword":
+                return item(Items.IRON_SWORD);
+            case "golden_helmet":
+                return item(Items.GOLDEN_HELMET);
+            case "spawner_green":
+                return ringed(SPAWNER, 0xFF40E060);
+            case "spawner_red":
+                return ringed(SPAWNER, 0xFFFF4040);
+            case "spawner_gray":
+                return ringed(SPAWNER, 0xFF808080);
+            case "boots_green":
+                return ringed(BOOTS, 0xFF40E060);
+            case "boots_red":
+                return ringed(BOOTS, 0xFFFF4040);
+            case "piglin_angry":
+                return (m, x, y, s) -> MobModels.glowingPiglinIcon(m, x, y, s, MobModels.ANGRY);
+            case "piglin_angry_no_gold":
+                return (m, x, y, s) -> MobModels.glowingPiglinIcon(m, x, y, s, MobModels.ANGRY_NO_GOLD);
+            default:
+                return null;
+        }
+    }
+
+    private static final ItemStack SPAWNER = new ItemStack(Items.SPAWNER);
+    private static final ItemStack BOOTS = new ItemStack(Items.IRON_BOOTS);
+
+    private static final int[][] RING = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+
+    /**
+     * 色の縁取りのアイコン(スポナーの稼働状態・同期状態。ゲーム中と同じ)。IconHud.itemWithRing は 16px 用で、
+     * 深度を消すために画面の切り抜きを使い替えるので使わない。縁は 1px ずつずらした一色の形を奥(z -30)に描く
+     */
+    private static UiModel.IconPainter ringed(ItemStack item, int ring) {
+        return (m, x, y, s) -> {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            dev.acedia.mcsrpractice.state.IconHud.beginSilhouette(ring);
+            try {
+                for (int[] o : RING) {
+                    draw(item, x + o[0], y + o[1], -30.0F, s);
+                }
+            } finally {
+                dev.acedia.mcsrpractice.state.IconHud.endSilhouette();
+            }
+            draw(item, x, y, 0.0F, s);
+        };
+    }
+
+    private static void draw(ItemStack stack, int x, int y, float z, int s) {
+        RenderSystem.pushMatrix();
+        try {
+            RenderSystem.translatef(x, y, z);
+            RenderSystem.scalef(s / 16.0F, s / 16.0F, 1.0F);
+            MinecraftClient.getInstance().getItemRenderer().renderGuiItemIcon(stack, 0, 0);
+        } finally {
+            RenderSystem.popMatrix();
+        }
+    }
+
+    private static UiModel.IconPainter item(Item it) {
+        final ItemStack stack = new ItemStack(it);
+        return (m, x, y, s) -> {
+            // チェストなどの立体のアイテムは深度テストが要る(見本の描画で切れたままのことがある)
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            draw(stack, x, y, 0.0F, s);
+        };
+    }
+}

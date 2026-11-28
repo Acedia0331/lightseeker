@@ -1,0 +1,8 @@
+package dev.acedia.mcsrpractice.mixin;
+import net.minecraft.entity.projectile.ProjectileEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+@Mixin(ProjectileEntity.class)
+public interface ProjectileOwnerAccessor {
+ @Accessor("leftOwner") boolean lightseeker$leftOwner();
+}

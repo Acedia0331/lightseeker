@@ -1,0 +1,265 @@
+package dev.acedia.mcsrpractice.state;
+
+import dev.acedia.mcsrpractice.config.PracticeConfig;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.world.gen.feature.StructureFeature;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * 要塞の特定率(Boat Ninja)。
+ *
+ * <pre>
+ * 「今アイを投げて正しく測ったら、何%の確率で正しいエンド要塞を特定できるか」を出す。
+ * 計算は StrongholdRanker.certainty1 / certainty2(Ninjabrain Bot と同じ考え方で lightseeker 用に書いたもの)。
+ * 正しく測る = 測った角度の誤差が、設定の標準偏差の正規分布に収まる(ボート測量が使えるときはボートσ)。
+ *
+ * 1投目: まだ投げていなければ、今の位置から投げて今の位置で測った場合。
+ *        投げた後は、F3+C で測った位置(まだ測っていなければ今の位置)から見た場合。
+ *        アイの向きは投げた位置から要塞への向きなので、投げた後に動くとずれて確率が下がる。
+ * 2投目: 1投目を投げた後、今の位置から2投目を投げて今の位置で測った場合(1投目は測った位置、測っていなければ投げた位置)。
+ *        2投目を投げた後は、その測った位置(まだなら今の位置)。3投目を投げたら、それを新しい1投目にする。
+ *        表示するのは、1投目のアイが消えて(割れた・落ちた)、1投目の位置から横に 1 ブロック以上動いたあと(showSecond)。
+ * 要塞の位置: 今の位置から一番近い要塞(アイの行き先と同じ求め方。サーバーのスレッドで探し、16 ブロック動いたら探し直す)。
+ * 計算は重いので別のスレッドで、5 tick ごと。シングルプレイのオーバーワールドだけ。
+ * </pre>
+ */
+public final class EyeCertainty {
+    public static final EyeCertainty INSTANCE = new EyeCertainty();
+
+    /** 1投目・2投目の確率(0〜1)。分からなければ NaN */
+    public volatile double first = Double.NaN;
+    public volatile double second = Double.NaN;
+    /** アイコンを出すか */
+    public boolean visible;
+    /** 2投目の確率を出すか(1投目のアイが消えて、横に動いたあと。2投目を投げたあとも出し続ける) */
+    public boolean showSecond;
+    /** 2投目を出すのに必要な、1投目の位置からの横の距離(ブロック) */
+    private static final double SECOND_MOVE = 1.0D;
+
+    private static final long THROW_KEEP_MS = 5 * 60 * 1000L;
+    private static final ExecutorService POOL = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "lightseeker-eye-certainty");
+        t.setDaemon(true);
+        return t;
+    });
+    private final AtomicBoolean busy = new AtomicBoolean();
+
+    /** 投げた1回分 */
+    private static final class Throw {
+        final double tx, tz;
+        final net.minecraft.entity.Entity eye;
+        final BlockPos stronghold;
+        final World world;
+        final long ms;
+        double mx = Double.NaN, mz = Double.NaN;
+        boolean logged;
+
+        Throw(net.minecraft.entity.Entity eye, BlockPos stronghold, World world) {
+            this.tx = eye.getX();
+            this.tz = eye.getZ();
+            this.eye = eye;
+            this.stronghold = stronghold;
+            this.world = world;
+            this.ms = System.currentTimeMillis();
+        }
+
+        boolean measured() {
+            return !Double.isNaN(mx);
+        }
+    }
+
+    private volatile Throw firstThrow;
+
+    /** 1 投目を投げたか(1 つ目の数字は、投げた後は灰色にしない) */
+    public boolean thrown() {
+        return firstThrow != null;
+    }
+    private volatile Throw secondThrow;
+
+    private volatile BlockPos nearest;
+    private volatile BlockPos nearestFrom;
+    private volatile World nearestWorld;
+    private final AtomicBoolean locating = new AtomicBoolean();
+    private int cooldown;
+
+    private EyeCertainty() {
+    }
+
+    /** アイの行き先が決まったとき(BoatEye.onServerEyeTarget から。サーバーのスレッド) */
+    public void onThrow(net.minecraft.entity.Entity eye, BlockPos stronghold) {
+        World world = eye.world;
+        Throw t = new Throw(eye, stronghold.toImmutable(), world);
+        Throw f = firstThrow;
+        boolean fresh = f != null && f.world == world && t.ms - f.ms < THROW_KEEP_MS;
+        if (fresh && secondThrow == null) {
+            secondThrow = t;
+        } else {
+            firstThrow = t;
+            secondThrow = null;
+        }
+    }
+
+    /** F3+C で測ったとき(まだ測っていない一番新しい投げに、その位置を入れる) */
+    public void onMeasure(double x, double z) {
+        Throw t = secondThrow != null ? secondThrow : firstThrow;
+        if (t != null && !t.measured() && System.currentTimeMillis() - t.ms < 60000L) {
+            t.mx = x;
+            t.mz = z;
+        }
+    }
+
+    public void tick(MinecraftClient mc) {
+        ClientPlayerEntity p = mc.player;
+        ServerWorld sw = ServerView.world(mc);
+        if (!PracticeConfig.eyeCertainty || p == null || sw == null || mc.world.getRegistryKey() != World.OVERWORLD) {
+            visible = false;
+            showSecond = false;
+            first = Double.NaN;
+            second = Double.NaN;
+            return;
+        }
+        Throw f = firstThrow;
+        if (f != null && (f.world != sw || System.currentTimeMillis() - f.ms > THROW_KEEP_MS)) {
+            firstThrow = null;
+            secondThrow = null;
+            f = null;
+        }
+        visible = f != null || p.inventory.count(Items.ENDER_EYE) > 0;
+        if (f == null) {
+            showSecond = false;
+        } else if (secondThrow == null) {
+            double ox = f.measured() ? f.mx : f.tx, oz = f.measured() ? f.mz : f.tz;
+            double dx = p.getX() - ox, dz = p.getZ() - oz;
+            showSecond = f.eye.removed && dx * dx + dz * dz >= SECOND_MOVE * SECOND_MOVE;
+        }
+        if (!visible) {
+            return;
+        }
+        locate(sw, p.getBlockPos());
+        if (--cooldown > 0 || !busy.compareAndSet(false, true)) {
+            return;
+        }
+        cooldown = 5;
+        final double px = p.getX(), pz = p.getZ();
+        // アイはサーバーの位置から出るので、「今投げたら」の投げる位置はそこ
+        // サーバー側のプレイヤーの位置を直接使う(鉄ブーツと同じ)
+        net.minecraft.server.network.ServerPlayerEntity serverPlayer = ServerView.player(mc);
+        final double sx = serverPlayer != null ? serverPlayer.getX() : px, sz = serverPlayer != null ? serverPlayer.getZ() : pz;
+        final Throw t1 = f, t2 = secondThrow;
+        final BlockPos near = nearestWorld == sw ? nearest : null;
+        // 標準偏差は「測量方法」で選んだもの
+        final boolean boat = PracticeConfig.boatMeasure;
+        final double sigma = boat ? PracticeConfig.nbBoatStd : PracticeConfig.nbStd;
+        POOL.execute(() -> {
+            try {
+                compute(px, pz, sx, sz, t1, t2, near, sigma);
+                logIfMeasured(t1, t2, boat, sigma);
+            } catch (RuntimeException e) {
+                first = Double.NaN;
+                second = Double.NaN;
+            } finally {
+                busy.set(false);
+            }
+        });
+    }
+
+    private void compute(double px, double pz, double sx, double sz, Throw t1, Throw t2, BlockPos near, double sigma) {
+        if (t1 == null) {
+            // まだ投げていない: サーバーの位置(sx,sz)から投げて、今の位置で測る(位置を送っていない分だけずれる)
+            first = near == null ? Double.NaN : StrongholdRanker.certainty1(px, pz, yaw(sx, sz, near), sigma, chunk(near));
+            second = Double.NaN;
+            return;
+        }
+        double yaw1 = yaw(t1.tx, t1.tz, t1.stronghold);
+        // 1投目: 測った位置(まだなら今の位置)から見た、投げた位置からの向き
+        first = StrongholdRanker.certainty1(t1.measured() ? t1.mx : px, t1.measured() ? t1.mz : pz, yaw1, sigma, chunk(t1.stronghold));
+        // 2投目: 1投目は測った位置(まだなら投げた位置)で測ったものとする
+        double o1x = t1.measured() ? t1.mx : t1.tx;
+        double o1z = t1.measured() ? t1.mz : t1.tz;
+        if (t2 != null) {
+            double o2x = t2.measured() ? t2.mx : px;
+            double o2z = t2.measured() ? t2.mz : pz;
+            second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, o2x, o2z, yaw(t2.tx, t2.tz, t2.stronghold), sigma,
+                    chunk(t1.stronghold));
+        } else if (near != null) {
+            second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, px, pz, yaw(sx, sz, near), sigma, chunk(t1.stronghold));
+        } else {
+            second = Double.NaN;
+        }
+    }
+
+    /**
+     * F3+C で測った直後の確率を1回だけ記録する(Ninjabrain Bot の表示と比べるため)。
+     * .minecraft/mcsrpractice/eye_certainty_log.csv
+     */
+    private void logIfMeasured(Throw t1, Throw t2, boolean boat, double sigma) {
+        Throw t = t2 != null ? t2 : t1;
+        // 「記録を残す」(csvLog)は設定画面にないので、これは設定に関係なく記録する
+        if (t == null || !t.measured() || t.logged) {
+            return;
+        }
+        t.logged = true;
+        try {
+            java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mcsrpractice");
+            java.nio.file.Files.createDirectories(dir);
+            java.nio.file.Path f = dir.resolve("eye_certainty_log.csv");
+            boolean header = !java.nio.file.Files.exists(f);
+            double dx = t.stronghold.getX() - t.mx, dz = t.stronghold.getZ() - t.mz;
+            try (java.io.BufferedWriter w = java.nio.file.Files.newBufferedWriter(f, java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)) {
+                if (header) {
+                    w.write("time,throw,boat,sigma,throw_x,throw_z,measure_x,measure_z,stronghold_x,stronghold_z,distance,first,second\n");
+                }
+                w.write(String.format(java.util.Locale.ROOT, "%s,%d,%s,%s,%.2f,%.2f,%.2f,%.2f,%d,%d,%.0f,%s,%s\n",
+                        java.time.LocalDateTime.now().withNano(0), t == t2 ? 2 : 1, boat, sigma, t.tx, t.tz, t.mx, t.mz,
+                        t.stronghold.getX(), t.stronghold.getZ(), Math.sqrt(dx * dx + dz * dz),
+                        pct(first), pct(second)));
+            }
+        } catch (Exception e) {
+            dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Failed to write eye certainty log", e);
+        }
+    }
+
+    private static String pct(double v) {
+        return Double.isNaN(v) ? "" : String.format(java.util.Locale.ROOT, "%.1f", v * 100);
+    }
+
+    private static double yaw(double x, double z, BlockPos s) {
+        return StrongholdRanker.yawTo(x, z, s.getX(), s.getZ());
+    }
+
+    private static long chunk(BlockPos s) {
+        return StrongholdRanker.pack(s.getX() >> 4, s.getZ() >> 4);
+    }
+
+    /** 今の位置から一番近い要塞(アイの行き先と同じ求め方)を、サーバーのスレッドで探す */
+    private void locate(ServerWorld sw, BlockPos from) {
+        BlockPos last = nearestFrom;
+        if (nearestWorld == sw && last != null && last.getSquaredDistance(from) < 16 * 16) {
+            return;
+        }
+        if (!locating.compareAndSet(false, true)) {
+            return;
+        }
+        final BlockPos at = from.toImmutable();
+        sw.getServer().execute(() -> {
+            try {
+                nearest = sw.getChunkManager().getChunkGenerator().locateStructure(sw, StructureFeature.STRONGHOLD, at, 100, false);
+                nearestFrom = at;
+                nearestWorld = sw;
+            } catch (RuntimeException e) {
+                nearest = null;
+            } finally {
+                locating.set(false);
+            }
+        });
+    }
+}

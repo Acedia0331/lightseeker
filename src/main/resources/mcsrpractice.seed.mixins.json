@@ -1,0 +1,33 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.acedia.mcsrpractice.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "ProjectileOwnerAccessor",
+    "SeedServerCreationMixin",
+    "SeedBastionAssistMixin",
+    "SeedPoolAssistMixin",
+    "SeedPoolParentMixin",
+    "SeedServerWorldMixin",
+    "SeedCarverMixin",
+    "SeedStructureClearMixin",
+    "SeedDungeonClearMixin",
+    "SeedFeatureAssistMixin",
+    "SeedUnderwaterRavineMixin",
+    "SeedLakeMixin",
+    "SeedChunkRegionMixin",
+    "SeedWeightedProviderAccessor",
+    "SeedSurfaceGeneratorAccessor",
+    "SeedLayeredBiomeAccessor",
+    "SeedNoiseBiomeAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "server": [
+    "SeedCommandMixin",
+    "SeedProfileChunkMixin",
+    "SeedVerificationExecutorMixin"
+  ]
+}

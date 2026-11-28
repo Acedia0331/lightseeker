@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "mcsrpractice",
+  "version": "${version}",
+  "name": "lightseeker",
+  "description": "Practice-only analysis tools for Minecraft 1.16.1 speedrunning. Do NOT use in verified runs.",
+  "authors": [
+    "あせでぃあ"
+  ],
+  "license": "MIT",
+  "contact": {
+    "homepage": "https://github.com/Acedia0331/lightseeker",
+    "sources": "https://github.com/Acedia0331/lightseeker",
+    "issues": "https://github.com/Acedia0331/lightseeker/issues"
+  },
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "dev.acedia.mcsrpractice.McsrPracticeClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "mcsrpractice.mixins.json",
+      "environment": "client"
+    },
+    "mcsrpractice.seed.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "minecraft": "1.16.1"
+  }
+}

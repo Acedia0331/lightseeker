@@ -1,0 +1,21 @@
+.gradle/
+build/
+out/
+run/
+.idea/
+*.iml
+.vscode/
+bin/
+work/
+tools/night/logs/
+
+# 公開しないもの(開発用の資料・道具・作業メモ・個人の環境)
+docs/
+tools/
+AGENTS.md
+opencode.json
+dev.cmd
+logs/
+dev.gradle
+src/test/
+src/dev/
