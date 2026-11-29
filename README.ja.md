@@ -2,8 +2,9 @@
 
 [English](README.md) | **日本語**
 
-Lightseekerは、エンドラRTA(MCSR)の練習用Modです。
-対応バージョンはJava Edition 1.16.1です。
+![lightseeker](images/banner.png)
+
+Lightseekerは、エンドラRTA(MCSR)の練習用Modです。対応バージョンはJava Edition 1.16.1です。\
 練習専用のModのため、本番用のインスタンスには入れず、記録を申請するランでは使わないでください。
 
 ## 動作環境
@@ -12,7 +13,7 @@ Lightseekerは、エンドラRTA(MCSR)の練習用Modです。
 - Fabric Loader 0.14.0 以上
 - Fabric API は不要です
 
-エンドラRTAでよく使うMod(SeedQueue、Atum、WorldPreview、Sodium、Lithium、Starlight、SpeedRunIGT など)と一緒に使えます。
+エンドラRTAでよく使うMod(SeedQueue、Atum、WorldPreview、Sodium、Lithium、Starlight、SpeedRunIGT など)と一緒に使えます。\
 ゲーム内のサーバーの値を読む機能は、シングルプレイでのみ動作します。
 
 ## 導入
@@ -22,13 +23,13 @@ Lightseekerは、エンドラRTA(MCSR)の練習用Modです。
 
 ## 設定
 
-**設定 → lightseeker**(右上のボタン)から開きます。
-各機能のキーは、Mod の設定の **Controls → キー設定** で割り当てます。
+**設定 → lightseeker**(右上のボタン)から開きます。\
+各機能のキーは、Mod の設定の **Controls → キー設定** で割り当てます。\
 表示は日本語と英語を選べます(**Controls → 言語**)。
 
 ## 機能
 
-### Arcsight — 軌道予測
+### Arcsight
 - 投げる・撃つ前の軌道予測。エンダーパール、弓、クロスボウ、ポーションなどに対応しています。
 - ブレを含めた着弾地点の範囲、命中する対象、飛距離
 - エンダーパールのテレポート先
@@ -50,8 +51,8 @@ Lightseekerは、エンドラRTA(MCSR)の練習用Modです。
 - 攻撃のチャージ・クリティカル/ダッシュ攻撃/範囲攻撃・相手までの距離
 - ブロックが壊れるまでの tick 数
 
-### Boat Ninja — エンド要塞の特定
-- 通常の測量とボート測量(Ninjabrain Bot の設定と合わせる)
+### Boat Ninja
+- 通常の測量とボート測量の切り替え
 - 同期状態・ボートの角度・要塞の特定率・補正回数
 - 投げたエンダーアイが落ちる(割れる)までの時間の変更
 - 精密な角度の表示

@@ -2,8 +2,9 @@
 
 **English** | [日本語](README.ja.md)
 
-Lightseeker is a practice Mod for MCSR.
-It supports Java Edition 1.16.1.
+![lightseeker](images/banner.png)
+
+Lightseeker is a practice Mod for MCSR. It supports Java Edition 1.16.1.\
 It is for practice only: don't install it in the instance you use for runs, and never use it in runs you submit.
 
 ## Requirements
@@ -12,7 +13,7 @@ It is for practice only: don't install it in the instance you use for runs, and 
 - Fabric Loader 0.14.0 or later
 - Fabric API is not required
 
-Works alongside the usual MCSR Mods (SeedQueue, Atum, WorldPreview, Sodium, Lithium, Starlight, SpeedRunIGT and others).
+Works alongside the usual MCSR Mods (SeedQueue, Atum, WorldPreview, Sodium, Lithium, Starlight, SpeedRunIGT and others).\
 Features that read values from the integrated server only work in singleplayer.
 
 ## Installation
@@ -22,13 +23,13 @@ Features that read values from the integrated server only work in singleplayer.
 
 ## Settings
 
-Open **Options → lightseeker** (the button at the top right).
-Keys for each feature are set in the Mod's settings under **Controls → Key bindings**.
+Open **Options → lightseeker** (the button at the top right).\
+Keys for each feature are set in the Mod's settings under **Controls → Key bindings**.\
 The Mod's text can be shown in English or Japanese (**Controls → Language**).
 
 ## Features
 
-### Arcsight — trajectories
+### Arcsight
 - Predicted trajectories before you throw or shoot. Supports ender pearls, bows, crossbows, potions and more.
 - Landing area including random spread, the entity you will hit, and horizontal distance
 - Where an ender pearl will teleport you
@@ -50,8 +51,8 @@ The Mod's text can be shown in English or Japanese (**Controls → Language**).
 - Attack charge, critical/sprint/sweep and distance to the target
 - Ticks left to break a block
 
-### Boat Ninja — stronghold finding
-- Normal or boat measuring, with matching Ninjabrain Bot settings
+### Boat Ninja
+- Switch between normal and boat measuring
 - Sync status, boat angle check, stronghold certainty and correction count
 - Adjustable time until a thrown eye of ender drops (breaks)
 - Precise facing angle display
