@@ -691,7 +691,7 @@ public final class BoatEye {
     // ---------------------------------------------------------------- 記録
 
     private static void log(Analysis a) {
-        if (!PracticeConfig.csvLog) {
+        if (!PracticeConfig.csvLog || !dev.acedia.mcsrpractice.DevHooks.logs()) {
             return;
         }
         try {

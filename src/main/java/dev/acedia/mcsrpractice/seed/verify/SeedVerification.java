@@ -65,6 +65,9 @@ public final class SeedVerification {
         row.add("seeds", seeds.json());
         row.addProperty("reason", "実ワールドの条件が一致しません");
         row.add("measured", measured);
+        if (!dev.acedia.mcsrpractice.DevHooks.logs()) {
+            return;
+        }
         Files.write(
                 picker.directory.resolve("mismatch.log"),
                 (row.toString() + System.lineSeparator())

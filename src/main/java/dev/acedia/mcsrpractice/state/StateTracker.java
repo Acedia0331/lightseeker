@@ -17,12 +17,6 @@ public final class StateTracker {
                 mc.openScreen(dev.acedia.mcsrpractice.gui.ui.PracticeUi.openCard(null, "practicelog"));
             }
         }
-        while (dev.acedia.mcsrpractice.KeyBinds.ROUTE_MODE.wasPressed()) {
-            dev.acedia.mcsrpractice.record.RouteRenderer.toggle();
-            if (mc.player != null) {
-                mc.player.sendMessage(new LiteralText(Lang.t("§b移動ルートの表示: §f%s", PracticeConfig.routeShow ? "ON" : "OFF")), true);
-            }
-        }
         while (KeyBinds.MEASURE_MODE.wasPressed()) {
             // 測量方法(通常 / ボート測量)の切り替え
             PracticeConfig.boatMeasure = !PracticeConfig.boatMeasure;

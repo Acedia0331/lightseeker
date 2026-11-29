@@ -87,12 +87,6 @@ public final class RouteRenderer {
         pearlLanded.set(arc);
     }
 
-    /** 表示の ON/OFF(キー) */
-    public static void toggle() {
-        PracticeConfig.routeShow = !PracticeConfig.routeShow;
-        PracticeConfig.save();
-    }
-
     /** 毎 tick(クライアント) */
     public static void tick(MinecraftClient mc) {
         ClientPlayerEntity p = mc.player;

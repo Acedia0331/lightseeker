@@ -618,9 +618,9 @@ public final class DamageWave {
     /** この値以上のダメージが見込めるときだけ鳴らす */
     static final float BEAT_MIN = 20.0F;
 
-    /** 実機で「早すぎる」とのことなので、全体を 1 tick(50ms)遅らせる。細かい分は設定の調整で */
+    /** 全体を 1 tick(50ms)遅らせる(そのままだと早く聞こえる)。細かい分は設定の調整で */
     static final long BASE_DELAY_MS = 50L;
-    /** 音量(PositionedSoundInstance.master(音, 高さ) は音量 0.25 で小さかったので、最大の 1.0 で鳴らす) */
+    /** 音量(PositionedSoundInstance.master(音, 高さ) の音量 0.25 では小さいので、最大の 1.0 で鳴らす) */
     static final float BEAT_VOLUME = 1.0F;
 
     /**
@@ -786,11 +786,12 @@ public final class DamageWave {
      * 幅を 5 にしてこの2回を1つの旋回として扱う(旋回と旋回の間は 12 ブロックほど離れる)。
      * 最後の区間 = ベッドが壊される旋回。その中で壊される前に山を越えるならその山、そうでなければ1つ前の区間の中でダメージが
      * 一番大きい tick を返す(c の番号: 0 = 今)。
-     * 壊されるのが予測の外、または区切りが1つもない(1つ前の旋回が予測の中にない)なら -1
+     * 壊されるのが予測の外、または区切りが1つもない(1つ前の旋回が予測の中にない)なら -1。
+     * 壊されないとき(アンカー、またはモブによる破壊が OFF)は、予測の中で一番強い tick(unbrokenPeak)
      */
     static int safePass(float now, float[] fut, int destroyIdx, double distNow, double[] dist) {
         if (destroyIdx < 0) {
-            return -1;
+            return unbrokenPeak(now, fut);
         }
         int n = Math.min(fut.length, destroyIdx) + 1;
         float[] c = new float[n];
@@ -848,6 +849,33 @@ public final class DamageWave {
             if (c[i] > c[best]) {
                 best = i;
             }
+        }
+        return best;
+    }
+
+    /**
+     * 壊されないときの狙い: 予測が続く範囲で一番強い tick(c の番号: 0 = 今)。
+     * 予測が範囲の端(H tick 先)まで続いていて、その端が一番強いなら、まだ強くなるかもしれないので決めない(-1)。
+     * 一番強くても BEAT_MIN に届かなければ -1
+     */
+    static int unbrokenPeak(float now, float[] fut) {
+        int valid = fut.length;
+        while (valid > 0 && fut[valid - 1] < 0) {
+            valid--;
+        }
+        int best = 0;
+        float bv = now;
+        for (int i = 0; i < valid; i++) {
+            if (fut[i] > bv) {
+                bv = fut[i];
+                best = i + 1;
+            }
+        }
+        if (bv < BEAT_MIN) {
+            return -1;
+        }
+        if (valid == fut.length && best >= valid - 1) {
+            return -1;
         }
         return best;
     }

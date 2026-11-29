@@ -235,7 +235,9 @@ final class Catalog {
                         .master(() -> GameSpeed.slow, v -> GameSpeed.slow = v)
                         .doc(SettingDocs.SLOW)
                         .rows(Row.slider("速さ", () -> PracticeConfig.slowSpeed, v -> PracticeConfig.slowSpeed = v, 5, 100, 5,
-                                        v -> v + "%(×" + GameSpeed.label(v) + ")", SettingDocs.SLOW_SPEED)))
+                                        v -> v + "%(×" + GameSpeed.label(v) + ")", SettingDocs.SLOW_SPEED),
+                                Row.toggle("効果音もスロー再生にする", () -> PracticeConfig.slowSound, v -> PracticeConfig.slowSound = v,
+                                        SettingDocs.SLOW_SOUND)))
                 .add(new Card("sound", "音量の調整", "", icon(Items.NOTE_BLOCK))
                         .master(() -> PracticeConfig.soundVolumesEnabled, v -> PracticeConfig.soundVolumesEnabled = v)
                         .doc(SettingDocs.SOUND)

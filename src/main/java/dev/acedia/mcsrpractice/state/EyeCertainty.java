@@ -202,7 +202,9 @@ public final class EyeCertainty {
      */
     private void logIfMeasured(Throw t1, Throw t2, boolean boat, double sigma) {
         Throw t = t2 != null ? t2 : t1;
-        // 「記録を残す」(csvLog)は設定画面にないので、これは設定に関係なく記録する
+        if (!dev.acedia.mcsrpractice.DevHooks.logs()) {
+            return;
+        }
         if (t == null || !t.measured() || t.logged) {
             return;
         }

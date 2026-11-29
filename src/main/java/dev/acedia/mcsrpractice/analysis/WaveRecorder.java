@@ -51,6 +51,9 @@ public final class WaveRecorder {
     /** DamageWave.onServerTick の最後(サーバーのスレッド) */
     public synchronized void tick(EnderDragonEntity d, int phase, boolean ok, float raw, float eff, int invul, int mark,
                                   float[] fut, double[] center) {
+        if (!dev.acedia.mcsrpractice.DevHooks.logs()) {
+            return;
+        }
         n++;
         StringBuilder sb = new StringBuilder(800);
         sb.append("{\"n\":").append(n).append(",\"ph\":").append(phase).append(",\"ok\":").append(ok)

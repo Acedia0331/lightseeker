@@ -76,6 +76,8 @@ public final class RunSections {
     /** 前に残したチャンクの中身(同じなら残さない) */
     private static final Map<String, Integer> lastHash = new HashMap<>();
     private static final List<String> pending = new ArrayList<>();
+    /** このランで残した(残す予定の)区切り。2回目のネザーイン・ブラインドなどは残さない */
+    private static final java.util.Set<String> taken = new java.util.HashSet<>();
     private static int count;
 
     /** 通しのランが始まった(それ以外のランでは null) */
@@ -84,6 +86,10 @@ public final class RunSections {
         touched.clear();
         lastHash.clear();
         pending.clear();
+        taken.clear();
+        if (id != null) {
+            taken.addAll(available(id));
+        }
         count = id == null ? 0 : files(id).size();
         if (id != null) {
             IO.execute(RunSections::prune);
@@ -121,7 +127,7 @@ public final class RunSections {
 
     /** 区切りに着いた(サーバースレッド。次の tick で残す) */
     public static synchronized void split(String key) {
-        if (runId != null && KEYS.contains(key) && !pending.contains(key)) {
+        if (runId != null && KEYS.contains(key) && taken.add(key)) {
             pending.add(key);
         }
     }
@@ -279,7 +285,10 @@ public final class RunSections {
     public static List<String> available(String id) {
         List<String> out = new ArrayList<>();
         for (Path f : files(id)) {
-            out.add(keyOf(f));
+            String k = keyOf(f);
+            if (!out.contains(k)) { // 前に2回残した記録は、最初の分だけ
+                out.add(k);
+            }
         }
         return out;
     }
@@ -320,9 +329,19 @@ public final class RunSections {
 
     private static final class Restore {
         String key;
+        /** 戻す先のワールドのフォルダ名。これと違うワールドには書かない */
+        String target;
         CompoundTag player;
         CompoundTag props;
         final Map<String, CompoundTag> chunks = new LinkedHashMap<>();
+    }
+
+    /** 準備した中身を戻す先のワールド(これから作るフォルダの名前)を決める */
+    public static void target(String dir) {
+        Restore r = restore;
+        if (r != null) {
+            r.target = dir;
+        }
     }
 
     /** id のランの key の時点を、次に作るワールドに戻すよう準備する。できなければ false */
@@ -428,6 +447,11 @@ public final class RunSections {
         endPlatform = false;
         restored = false;
         if (r == null) {
+            return;
+        }
+        // 準備したときに決めたワールドだけに書く(作れなかったあとに開いた、別のワールドを書き換えない)
+        if (r.target == null || !r.target.equals(session.getDirectoryName())) {
+            McsrPracticeClient.LOGGER.warn("Discarded section restore for another world: " + session.getDirectoryName());
             return;
         }
         restored = true;

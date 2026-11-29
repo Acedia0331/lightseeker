@@ -48,8 +48,8 @@ public final class SettingDocs {
     public static final String MEASURE_CARD = "測量の方法と、Ninjabrain Botの設定を変更します。";
     public static final String MEASURE_METHOD = "ボートを使わない通常の測量か、ボート測量かを選択します。\n"
             + "「視点の角度状態の表示」と「補正回数」は、ボート測量のときだけ使えます。";
-    public static final String BOAT_ANGLE = "§a緑§r  正確な角度を出せる\n"
-            + "§c赤§r  出せない → ボートに乗り直す\n\n"
+    public static final String BOAT_ANGLE = "{icon:compass_green}正確な角度を出せる\n"
+            + "{icon:compass_red}出せない → ボートに乗り直す\n\n"
             + "マウス以外で向きが変わると(ボートをA/Dで回すなど)赤になります。\n"
             + "ボート測量のときだけ使えます。";
     public static final String SYNC_ICON = "クライアント側とサーバー側のプレイヤーの位置が同期されているかを表示します。\n"
@@ -204,6 +204,8 @@ public final class SettingDocs {
             + "待ち時間が延びるだけで、普段できない動きができるようにはなりません。\n"
             + "シングルプレイのみ対応。";
     public static final String SLOW_SPEED = SLOW;
+    public static final String SLOW_SOUND = "ゲームスピードに合わせて、効果音もゆっくり再生します。\n"
+            + "BGMは対象外です。";
     public static final String SOUND = "効果音の種類ごとに音量を調整します。";
     public static final String KEYS = "このModの各機能に使うキーを割り当てます。\n"
             + "項目を選んでから割り当てたいキーを押すと選択でき、Escで解除できます。";
@@ -216,7 +218,6 @@ public final class SettingDocs {
             case "key.mcsrpractice.measure_mode": return "測量方法を、通常とボート測量で切り替えます。";
             case "key.mcsrpractice.open_settings": return "この設定画面を開きます。";
             case "key.mcsrpractice.open_review": return "練習の記録の設定画面を開きます。";
-            case "key.mcsrpractice.route_mode": return "移動ルートの表示をON/OFFします。";
             case "key.mcsrpractice.quick_save": return "今の状態を保存します。";
             case "key.mcsrpractice.quick_load": return "クイックセーブした状態に戻ります。";
             case "key.mcsrpractice.open_missions": return "練習の目標の設定画面を開きます。";

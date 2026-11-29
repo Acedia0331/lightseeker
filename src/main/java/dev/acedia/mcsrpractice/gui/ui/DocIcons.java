@@ -42,6 +42,10 @@ final class DocIcons {
                 return ringed(BOOTS, 0xFF40E060);
             case "boots_red":
                 return ringed(BOOTS, 0xFFFF4040);
+            case "compass_green":
+                return ringed(COMPASS, 0xFF40E060);
+            case "compass_red":
+                return ringed(COMPASS, 0xFFFF4040);
             case "piglin_angry":
                 return (m, x, y, s) -> MobModels.glowingPiglinIcon(m, x, y, s, MobModels.ANGRY);
             case "piglin_angry_no_gold":
@@ -53,6 +57,7 @@ final class DocIcons {
 
     private static final ItemStack SPAWNER = new ItemStack(Items.SPAWNER);
     private static final ItemStack BOOTS = new ItemStack(Items.IRON_BOOTS);
+    private static final ItemStack COMPASS = new ItemStack(Items.COMPASS);
 
     private static final int[][] RING = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
 

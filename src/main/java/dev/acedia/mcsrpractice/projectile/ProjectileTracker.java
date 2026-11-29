@@ -388,7 +388,7 @@ public final class ProjectileTracker {
                 pendingClip = new PendingClip(owner, end, r.createdMs);
                 ThrowerState t = f.thrower;
             }
-            if (PracticeConfig.csvLog) {
+            if (PracticeConfig.csvLog && dev.acedia.mcsrpractice.DevHooks.logs()) {
                 writeCsv(r);
             }
         } catch (Throwable t) {

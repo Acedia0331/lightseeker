@@ -164,7 +164,8 @@ final class OneCyclePreview {
                 if (last >= 0 && t < BOOM[last] + 30) {
                     double ct = tf - BOOM[last];
                     float a = ct < 20 ? 1 : (float) (1 - (ct - 20) / 10);
-                    DamageWaveHud.drawJudge(m, tr(), 4 + tr().getWidth(Lang.t(GRADE[last].label)), SCENE_Y + 2, Lang.t(GRADE[last].label),
+                    // ゲーム中と同じく、波の下に右端をそろえて1行で
+                    DamageWaveHud.drawJudge(m, tr(), WX + WW, WY + WH + 3, Lang.t(GRADE[last].label),
                             GRADE[last].color, SUB[last], a);
                 }
                 return h;

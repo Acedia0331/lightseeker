@@ -229,6 +229,7 @@ public final class SeedPlay {
             Path saves = mc.getLevelStorage().getSavesDirectory();
             String dir = FileNameUtil.getNextUniqueName(saves,
                     replayName != null ? "lightseeker-segment-" + (replayKey != null ? replayKey : "run") + "-" + stamp() : "lightseeker-replay-" + stamp(), "");
+            if (replayName != null) dev.acedia.mcsrpractice.record.RunSections.target(dir);
             SeedValues seeds = SeedValues.single(replaySeed);
             if (replayRecord != null) {
                 JsonObject j = replayRecord;

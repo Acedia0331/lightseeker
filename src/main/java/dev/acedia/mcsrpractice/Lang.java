@@ -196,6 +196,9 @@ public final class Lang {
     private static boolean hooked;
 
     private static synchronized void missing(String core) {
+        if (!dev.acedia.mcsrpractice.DevHooks.logs()) {
+            return;
+        }
         if (!JAPANESE.matcher(core).find() || !MISSING.add(core)) {
             return;
         }

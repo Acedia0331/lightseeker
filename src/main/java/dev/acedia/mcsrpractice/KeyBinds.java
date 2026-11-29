@@ -25,11 +25,7 @@ public final class KeyBinds {
     /** 練習の記録(Pacemaker)を開く。初期値は割り当てなし */
     public static final KeyBinding OPEN_REVIEW =
             new KeyBinding("key.mcsrpractice.open_review", GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
-    /** ルート表示の ON/OFF(⑧。 切り替えから ON/OFF に)。初期値は割り当てなし */
-    public static final KeyBinding ROUTE_MODE =
-            new KeyBinding("key.mcsrpractice.route_mode", GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
-
-    /** ⑦クイックセーブ / クイックロード(シングルプレイ専用)。初期値は割り当てなし */
+    /** クイックセーブ / クイックロード(シングルプレイ専用)。初期値は割り当てなし */
     public static final KeyBinding QUICK_SAVE =
             new KeyBinding("key.mcsrpractice.quick_save", GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
     public static final KeyBinding QUICK_LOAD =
@@ -39,7 +35,7 @@ public final class KeyBinds {
     public static final KeyBinding OPEN_MISSIONS =
             new KeyBinding("key.mcsrpractice.open_missions", GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
 
-    /** 次のシードで遊ぶ(探している間に押すと進み具合を出す。 「シード探索の進行状況」をまとめた)。初期は割り当てなし。 */
+    /** 次のシードで遊ぶ(探している間に押すと進み具合を出す)。初期は割り当てなし。 */
     public static final KeyBinding SEED_NEXT = new KeyBinding("key.mcsrpractice.seed_next", GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
 
 
@@ -60,7 +56,7 @@ public final class KeyBinds {
             case 1: return new KeyBinding[]{TRAJECTORY_MODE};
             case 2: return new KeyBinding[]{MEASURE_MODE};
             case 3: return new KeyBinding[]{QUICK_SAVE, QUICK_LOAD};
-            case 4: return new KeyBinding[]{OPEN_MISSIONS, OPEN_REVIEW, ROUTE_MODE};
+            case 4: return new KeyBinding[]{OPEN_MISSIONS, OPEN_REVIEW};
             case 5: return new KeyBinding[]{SLOW_MOTION};
             case 6: return new KeyBinding[]{SEED_NEXT};
             default: return new KeyBinding[0];

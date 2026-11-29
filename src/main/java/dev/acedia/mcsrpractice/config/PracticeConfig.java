@@ -230,6 +230,8 @@ public final class PracticeConfig {
     // --- スローモーション。GameSpeed。ON/OFF はキーで切り替えて保存しない
     /** スローモーションのときの速さ(%。25 = ×0.25) */
     public static int slowSpeed = 25;
+    /** ゲームスピードを遅くしている間、効果音もその速さでゆっくり鳴らす */
+    public static boolean slowSound = true;
 
     /** 音ごとの音量(SoundVolumes): 鍵 → 0〜99%。100% のものは入れない。保存は sound.volume.<鍵>=% */
     public static final java.util.Map<String, Integer> soundVolumes = new java.util.concurrent.ConcurrentHashMap<>();
@@ -383,6 +385,7 @@ public final class PracticeConfig {
         waterEnabled = Boolean.parseBoolean(p.getProperty("water.enabled", "true"));
         lavaEnabled = Boolean.parseBoolean(p.getProperty("lava.enabled", "true"));
         slowSpeed = intProp(p, "slow.speed", slowSpeed, 5, 100);
+        slowSound = bool(p, "slow.sound", slowSound);
         damageWave = Boolean.parseBoolean(p.getProperty("onecycle.wave", String.valueOf(damageWave)));
         damageWaveSound = Boolean.parseBoolean(p.getProperty("onecycle.waveSound", String.valueOf(damageWaveSound)));
         soundVolumes.clear();
@@ -521,6 +524,7 @@ public final class PracticeConfig {
         p.setProperty("water.enabled", String.valueOf(waterEnabled));
         p.setProperty("lava.enabled", String.valueOf(lavaEnabled));
         p.setProperty("slow.speed", String.valueOf(slowSpeed));
+        p.setProperty("slow.sound", String.valueOf(slowSound));
         p.setProperty("onecycle.wave", String.valueOf(damageWave));
         p.setProperty("onecycle.waveSound", String.valueOf(damageWaveSound));
         for (java.util.Map.Entry<String, Integer> en : soundVolumes.entrySet()) {

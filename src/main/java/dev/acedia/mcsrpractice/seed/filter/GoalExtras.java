@@ -50,8 +50,9 @@ import java.util.*;
  * min_obsidian_guaranteed  確実に手に入る黒曜石= チェスト全部の黒曜石 + 手に入る金を全部交易したときの黒曜石。
  * barter_*  交易の最低保証。黒曜石と同じく、チェスト内の分 + 手に入る金を全部交易したときの分。
  *   交易の乱数はワールドごとに決まった並び(BarterRandom)なので、交易の分も確実。
- *   金 = チェストの金インゴット・金ブロック(9)と、置かれている金ブロック(9)。金塊は数えない。トレジャーの宝物庫
- *   (bases/ の部品。マグマキューブのスポナーの側)の金ブロックは数えない
+ *   金 = チェストの金インゴット・金ブロック(9)と、置かれている金ブロック(9)。金塊は数えない。
+ *   置かれている金ブロックは、ハウジングは 12 個、ブリッジは 16 個とする。ほかはトレジャーの宝物庫
+ *   (bases/ の部品。マグマキューブのスポナーの側)の外にある数
  * </pre>
  */
 public final class GoalExtras {
@@ -64,6 +65,8 @@ public final class GoalExtras {
             "barter_fire_resistance", "barter_soul_sand", "barter_gravel", "biomes");
 
     private static final Map<String, List<String>> ALLOWED = new HashMap<>();
+    /** 交易の最低保証で、置かれている金ブロックの数として使う数(ハウジング・ブリッジ) */
+    static final int HOUSING_GOLD_BLOCKS = 12, BRIDGE_GOLD_BLOCKS = 16;
     /** 交易を数える上限(金がとても多いときに時間がかからないように) */
     private static final int GOLD_CAP = 600;
 
@@ -290,8 +293,12 @@ public final class GoalExtras {
         for (String[] it : dev.acedia.mcsrpractice.seed.BarterRandom.ITEMS) barter |= p.has(it[0]);
         if (barter) {
             VerificationProbe.key("key:barter_all");
+            // 置かれている金ブロックは、ハウジング・ブリッジは決まった数(HOUSING_GOLD_BLOCKS・BRIDGE_GOLD_BLOCKS)、
+            // ほかは宝物庫の外の数
+            int placed = v.equals("housing") ? HOUSING_GOLD_BLOCKS : v.equals("bridge") ? BRIDGE_GOLD_BLOCKS : s.goldOutsideVault;
+            m.addProperty("gold_blocks_for_barter", placed);
             int gold = s.item("minecraft:gold_ingot") + s.item("minecraft:gold_block") * 9
-                    + s.goldOutsideVault * 9; // 金塊は数えない
+                    + placed * 9; // 金塊は数えない
             Map<String, Integer> got = dev.acedia.mcsrpractice.seed.BarterRandom.simulateAll(c.world(), c.seed(), Math.min(GOLD_CAP, gold));
             m.addProperty("gold_for_barter", gold);
             m.add("bartered", dev.acedia.mcsrpractice.seed.SeedFiles.JSON.toJsonTree(got));

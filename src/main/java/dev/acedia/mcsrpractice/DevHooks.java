@@ -28,6 +28,29 @@ public final class DevHooks {
         }
     }
 
+    private static Boolean logs;
+
+    /**
+     * 開発用の記録(投射物・ボート測量・アイの確率・ドラゴンの波・条件に合わなかったシード・訳のない文)を書くか。
+     * 開発用の道具が入っているとき(開発用の起動)か、-Dmcsrpractice.devlogs=true のときだけ。公開版では書かない
+     */
+    public static boolean logs() {
+        Boolean v = logs;
+        if (v == null) {
+            boolean on = Boolean.getBoolean("mcsrpractice.devlogs");
+            if (!on) {
+                try {
+                    Class.forName("dev.acedia.mcsrpractice.seed.verify.SeedVerifyMain", false, DevHooks.class.getClassLoader());
+                    on = true;
+                } catch (ClassNotFoundException | LinkageError e) {
+                    on = false;
+                }
+            }
+            logs = v = on;
+        }
+        return v;
+    }
+
     /** シードの検証 CLI(-Dmcsrpractice.seed.command=verify)。呼べたら true */
     public static boolean seedVerify(String[] args) throws Exception {
         Class<?> c;

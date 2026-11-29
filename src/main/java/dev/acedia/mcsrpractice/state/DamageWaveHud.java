@@ -40,28 +40,21 @@ public final class DamageWaveHud {
         int w = 81;
         int x0 = sw / 2 - 91;
         int y0 = sh - 52 - h;
-        // 判定(横棒の判定 OneCycleHud をやめて、ここにまとめた): 波の左に、爆破したときの判定の文字
-        judge(m, mc.textRenderer, x0 - 4, y0 + 2);
+        // 爆破したときの判定: 波の下に、右端をそろえて1行で
+        judge(m, mc.textRenderer, x0 + w, y0 + h + 3);
         if (System.currentTimeMillis() - wv.lastTargetMs > SHOW_MS || Float.isNaN(wv.dragonHealth)) {
             return;
         }
         draw(m, mc.textRenderer, x0, y0, w, h, wv.effective(PAST), wv.rawValues(PAST), wv.future, wv.dragonHealth, wv.destroyIdx,
                 wv.markIdx, wv.zeroSafe);
-        // 押した瞬間のずれ(音に合わせて押したとき、4秒)。±25ms 以内なら狙った tick に入っている
-        int po = wv.pressOffsetMs;
-        if (po != Integer.MIN_VALUE && System.currentTimeMillis() - wv.pressOffsetAt < 4000L) {
-            boolean in = wv.pressInWindow(po);
-            String ps = Lang.t("押した %s", (po > 0 ? "+" : "") + po + "ms") + (in ? "" : " " + Lang.t(po > 0 ? "遅い" : "早い"));
-            mc.textRenderer.drawWithShadow(m, ps, x0 + w - mc.textRenderer.getWidth(ps), y0 + h + 3, in ? 0x60FF80 : 0xFF6060);
-        }
     }
 
     /** 判定の文字を出す時間(ms) */
     private static final long JUDGE_MS = 1500L;
 
     /**
-     * 爆破したときの判定(PERFECT〜MISS。OneCycleJudge)を、右端を rightX にそろえて2行で描く。
-     * 1行目 = 判定(色付き)、2行目 = ずれ(ms が取れれば ms、無ければ tick)。ドラゴンが着地したら「着地」。
+     * 爆破したときの判定(PERFECT〜MISS。OneCycleJudge)を、右端を rightX にそろえて1行で描く。
+     * 判定(色付き)の後ろに、ずれ(ms が取れれば ms、無ければ tick)。ドラゴンが着地したら「着地」。
      */
     private static void judge(MatrixStack m, TextRenderer tr, int rightX, int y) {
         dev.acedia.mcsrpractice.analysis.OneCycleJudge j = dev.acedia.mcsrpractice.analysis.OneCycleJudge.INSTANCE;
@@ -98,14 +91,20 @@ public final class DamageWaveHud {
         drawJudge(m, tr, rightX, y, main, rgb, sub, a);
     }
 
+    /** 判定の1行の幅 */
+    public static int judgeWidth(TextRenderer tr, String main, String sub) {
+        return tr.getWidth(sub.isEmpty() ? main : main + " " + sub);
+    }
+
     /** 判定の文字を描く(設定画面の見本も同じ描き方を使う)。alpha は 0〜1 */
     public static void drawJudge(MatrixStack m, TextRenderer tr, int rightX, int y, String main, int rgb, String sub,
                                  float alpha) {
         int alphaI = Math.max(8, Math.min(255, Math.round(alpha * 255.0F))) << 24;
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        tr.drawWithShadow(m, main, rightX - tr.getWidth(main), y, alphaI | rgb);
+        int x = rightX - judgeWidth(tr, main, sub);
+        tr.drawWithShadow(m, main, x, y, alphaI | rgb);
         if (!sub.isEmpty()) {
-            tr.drawWithShadow(m, sub, rightX - tr.getWidth(sub), y + 10, alphaI | 0xE0E0E0);
+            tr.drawWithShadow(m, sub, x + tr.getWidth(main + " "), y, alphaI | 0xE0E0E0);
         }
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
