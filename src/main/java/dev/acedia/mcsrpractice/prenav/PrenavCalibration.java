@@ -54,6 +54,8 @@ public final class PrenavCalibration {
     private String worldName;
     /** 測定用のワールドの表示名 */
     private String levelName;
+    /** このとき測定用のワールドを作り始めたか(作っていなければ、後始末で何も消さない) */
+    private boolean worldCreated;
     private double fov,ed;
     /** 測る値(設定画面のカードで決める)。ワールドに入った後に入れ直す(StandardSettings などで上書きされても、この値で測る) */
     private double wantFov,wantEd;private int wantRd,wantFps;
@@ -70,6 +72,7 @@ public final class PrenavCalibration {
     public void start(MinecraftClient mc,int kind,boolean pigSweep) {
         if(active || mc.world!=null || mc.getServer()!=null)throw new IllegalStateException(Lang.t("ワールドを出て、タイトル画面から開いたときだけ測れます"));
         finishing=false;
+        worldName=null;levelName=null;worldCreated=false;
         // Start always creates an independent run; a partial report is never imported.
         rows=new JsonArray();frames=new JsonArray();cases=new ArrayList<>();report=null;environment=null;previous=null;directory=null;settings=null;request=null;guard=null;
         configured=false;setupDone=false;setupError=null;cancelRequested=false;measuring=false;suspended=false;server=null;repeat=0;index=-1;discarded=0;lastVisits=-1;
@@ -82,18 +85,20 @@ public final class PrenavCalibration {
             settings=new CalibrationSettings();settings.capture(mc);
             PrenavResults.ensureMeasureSettings();request=new CalibrationRequest(kind,pigSweep);
             wantFov=request.fov;wantRd=request.rd;wantEd=request.ed/100.0;wantFps=request.fps;wantMobs=request.mobs;
-            cases=new ArrayList<>(CalibrationCase.suite(kind,pigSweep));if(wantMobs>0)cases.removeIf(cc->cc.hidden>0);limitMs=(pigSweep?CalibrationCase.PIG_COUNTS.length:1)*45*60*1000L;shuffleSeed=System.nanoTime();Collections.shuffle(cases,new Random(shuffleSeed));
+            cases=new ArrayList<>(CalibrationCase.suite(kind,pigSweep));if(wantMobs>0)cases.removeIf(cc->cc.hidden>0);limitMs=pigSweep?CalibrationCase.PIG_COUNTS.length*45*60*1000L:(long)(45*60*1000L*Math.max(1.0,cases.size()/88.0)); // 88項目まで45分。項目が多ければその分のばす
+            shuffleSeed=System.nanoTime();Collections.shuffle(cases,new Random(shuffleSeed));
             // フォルダ名は lightseeker-prenav-日時、表示名は「prenav測定 日時」。測定が終わったらワールドは消す
             worldName=net.minecraft.util.FileNameUtil.getNextUniqueName(mc.getLevelStorage().getSavesDirectory(),"lightseeker-prenav-"+LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")),"");
             levelName=Lang.t("prenav測定 %s",dev.acedia.mcsrpractice.seed.world.SeedPlay.when());
             // Unique save name and an explicit title-only start avoid touching the current play world.
             Path saves=mc.getLevelStorage().getSavesDirectory().toAbsolutePath().normalize(),save=saves.resolve(worldName).normalize();
-            if(!save.startsWith(saves) || Files.exists(save))throw new IllegalStateException(Lang.t("同じ名前の測定用のワールドがもうあります。少し待ってからもう一度"));
+            if(!save.startsWith(saves) || Files.exists(save)){worldName=null;throw new IllegalStateException(Lang.t("同じ名前の測定用のワールドがもうあります。少し待ってからもう一度"));}
             active=true;configured=false;setupDone=false;setupError=null;cancelRequested=false;measuring=false;suspended=false;finishing=false;server=null;
             repeat=0;index=-1;discarded=0;lastVisits=-1;previousTimes.clear();placed.clear();started=System.currentTimeMillis();
             settings.apply(mc);mc.openScreen(null);
             Properties props=new Properties();props.setProperty("level-type","flat");props.setProperty("level-seed","1161");props.setProperty("generate-structures","false");
             GameRules rules=new GameRules();rules.get(GameRules.DO_MOB_SPAWNING).set(false,null);rules.get(GameRules.DO_DAYLIGHT_CYCLE).set(false,null);rules.get(GameRules.DO_WEATHER_CYCLE).set(false,null);rules.get(GameRules.RANDOM_TICK_SPEED).validate("0");
+            worldCreated=true; // ここから先で失敗したら、作りかけのワールドを消す
             mc.method_29607(worldName,new LevelInfo(levelName,GameMode.CREATIVE,false,Difficulty.NORMAL,true,rules,DataPackSettings.SAFE_MODE),RegistryTracker.create(),GeneratorOptions.fromProperties(props));
             server=mc.getServer();
         }catch(Exception e){finish(mc,"failed",e.toString());}
@@ -109,7 +114,7 @@ public final class PrenavCalibration {
             String requestChange=request.changed();
             if(requestChange!=null)throw settingsChanged(requestChange);
             if(!configured) {
-                if(!mc.getServer().getSaveProperties().getLevelName().equals("prenav基準値の測定 "+directory.getFileName()))throw new IllegalStateException(Lang.t("測定用のワールドではないので止めました"));
+                if(!mc.getServer().getSaveProperties().getLevelName().equals(levelName))throw new IllegalStateException(Lang.t("測定用のワールドではないので止めました"));
                 configured=true;server=mc.getServer();
                 // StandardSettings can apply at world entry. Capture the actual in-world settings.
                 mc.options.debugEnabled=true;mc.options.debugProfilerEnabled=true;mc.options.hudHidden=false;mc.options.bobView=false;mc.options.perspective=0;mc.options.pauseOnLostFocus=false;
@@ -133,7 +138,7 @@ public final class PrenavCalibration {
             if(!setupDone)return false;
             boolean focus=mc.isWindowFocused() && mc.currentScreen==null && mc.getOverlay()==null;
             if(!focus) {
-                if(!suspended){suspended=true;discarded++;resetStage();title(mc,Lang.t("一時停止中。マイクラの窓に戻すと続きから測ります"));return true;}
+                if(!suspended){suspended=true;discarded++;resetStage();title(mc,Lang.t("一時停止中。マイクラのウィンドウに戻すと続きから測ります"));return true;}
                 return false;
             }
             if(suspended){suspended=false;resetStage();title(mc,Lang.t("続きから測ります"));return true;}
@@ -256,7 +261,7 @@ public final class PrenavCalibration {
      * (1 秒ごとに 30 回まで試す)。消せなくても測定の結果には関係しない
      */
     private void deleteWorld(MinecraftClient mc){
-        if(worldName==null)return;
+        if(worldName==null || !worldCreated)return;
         final Path saves=mc.getLevelStorage().getSavesDirectory().toAbsolutePath().normalize(),save=saves.resolve(worldName).normalize();
         if(!save.startsWith(saves) || save.equals(saves) || !worldName.startsWith("lightseeker-prenav-"))return;
         Thread t=new Thread(()->{

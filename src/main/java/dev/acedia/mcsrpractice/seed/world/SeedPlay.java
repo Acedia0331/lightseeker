@@ -505,7 +505,16 @@ public final class SeedPlay {
         for (Iterator<String> it = doomed.iterator(); it.hasNext(); ) {
             String dir = it.next();
             try {
-                Path record = storage.getSavesDirectory().resolve(dir).resolve(WorldSeeds.FILE);
+                // この流れで作ったフォルダ(saves の直下の lightseeker-seed-…)だけを消す
+                Path saves = storage.getSavesDirectory().toAbsolutePath().normalize();
+                Path save = saves.resolve(dir).normalize();
+                if (!dir.startsWith("lightseeker-seed-") || !save.startsWith(saves) || save.equals(saves)
+                        || !saves.equals(save.getParent()) || Files.isSymbolicLink(save)) {
+                    it.remove();
+                    deleteTries.remove(dir);
+                    continue;
+                }
+                Path record = save.resolve(WorldSeeds.FILE);
                 if (!Files.exists(record)
                         || !"FAIL".equals(SeedFiles.read(record).get("verification").getAsString())) {
                     it.remove();

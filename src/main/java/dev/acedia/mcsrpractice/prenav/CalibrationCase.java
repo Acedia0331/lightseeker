@@ -19,7 +19,11 @@ public final class CalibrationCase {
     public static final String GROUP_SF = "シルバーフィッシュのスポナー";
     /** チェスト 1〜5個だけで、スポナーがないもの(比較用) */
     public static final String GROUP_NONE = "チェストのみ";
+    /** 前の版の結果の見出し(ゾンビ・スケルトンなどのスポナーをまとめていた) */
     public static final String GROUP_OTHER = "ほかのスポナー";
+    /** 全種類で測るスポナー(シルバーフィッシュは先頭)。それぞれ見出しを分け、同じ6つの配置で測る */
+    private static final String[] TYPES = {"silverfish", "zombie", "skeleton", "spider", "cave_spider"};
+    private static final String[] TYPE_NAMES = {"シルバーフィッシュ", "ゾンビ", "スケルトン", "クモ", "洞窟グモ"};
     /** 測る内容: シルバーフィッシュ / 全種類 */
     public static final int SUITE_SF = 0, SUITE_ALL = 1;
     /**
@@ -72,13 +76,33 @@ public final class CalibrationCase {
         return (mode & 2) != 0;
     }
 
+    /** そのスポナーの見出し(「ゾンビのスポナー」) */
+    public static String groupOf(String type) {
+        for (int i = 0; i < TYPES.length; i++) {
+            if (TYPES[i].equals(type)) {
+                return i == 0 ? GROUP_SF : TYPE_NAMES[i] + "のスポナー";
+            }
+        }
+        return null;
+    }
+
+    /** 見出しのスポナーの種類(「ゾンビのスポナー」→ zombie)。スポナーの見出しでなければ null */
+    public static String typeOfGroup(String group) {
+        for (String t : TYPES) {
+            if (groupOf(t).equals(group)) {
+                return t;
+            }
+        }
+        return null;
+    }
+
     /** 測る配置の一覧(true = 全種類) */
     public static List<CalibrationCase> suite(boolean extended) {
         return suite(extended ? SUITE_ALL : SUITE_SF, false);
     }
 
     /**
-     * 測る配置の一覧。画面にはこの順で出る(シルバーフィッシュ → ほかのスポナー → 比較用)。
+     * 測る配置の一覧。画面にはこの順で出る(スポナーごとの見出し → 比較用のチェストのみ)。
      *
      * @param pigSweep デバッグ用: 配置を全部、見えない豚 0/30/60/90/120/150体 で測る。
      *                 画面では配置ごとに見出しをまとめ、その下に豚の数を並べる(豚の数でどう変わるかを見るため)。
@@ -120,21 +144,18 @@ public final class CalibrationCase {
     private static List<CalibrationCase> suite(int kind) {
         List<CalibrationCase> out = new ArrayList<>();
         boolean extended = kind == SUITE_ALL;
-        add(out, "silverfish", "シルバーフィッシュだけ", GROUP_SF, "スポナーだけ", "silverfish", 0, false, 0, 0);
-        add(out, "sf_front", "シルバーフィッシュ＋手前にチェスト", GROUP_SF, "＋手前にチェスト", "silverfish", 1, false, 0, 0);
-        add(out, "sf_behind", "シルバーフィッシュ＋奥にチェスト", GROUP_SF, "＋奥にチェスト", "silverfish", 1, true, 0, 0);
-        for (int n = 1; n <= 5; n++) {
-            add(out, "sf_zombie" + n, "シルバーフィッシュ＋ゾンビ" + n + "体", GROUP_SF, "＋ゾンビ" + n + "体", "silverfish", 0, false, n, 0);
-        }
-        // スケルトン(弓を持つ)1〜3体
-        for (int n = 1; n <= 3; n++) {
-            add(out, "sf_skeleton" + n, "シルバーフィッシュ＋スケルトン" + n + "体", GROUP_SF, "＋スケルトン" + n + "体", "silverfish", 0, false, 0, n, 0);
-        }
-        if (extended) {
-            String[] types = {"zombie", "skeleton", "spider", "cave_spider", "blaze", "magma_cube"};
-            String[] names = {"ゾンビ", "スケルトン", "クモ", "洞窟グモ", "ブレイズ", "マグマキューブ"};
-            for (int i = 0; i < types.length; i++) {
-                add(out, types[i], names[i] + "のスポナー", GROUP_OTHER, names[i], types[i], 0, false, 0, 0);
+        // スポナーごとに: スポナーのみ / ＋手前にチェスト / ＋奥にチェスト / ＋スケルトン(弓を持つ)1〜3体。
+        // シルバーフィッシュの id は前の版と同じ(前回との比較のため)。ほかは「zombie」「zombie_front」…
+        for (int i = 0; i < (extended ? TYPES.length : 1); i++) {
+            String t = TYPES[i];
+            String name = TYPE_NAMES[i];
+            String g = groupOf(t);
+            String p = i == 0 ? "sf_" : t + "_";
+            add(out, t, name + "のスポナーのみ", g, "スポナーのみ", t, 0, false, 0, 0);
+            add(out, p + "front", name + "＋手前にチェスト", g, "＋手前にチェスト", t, 1, false, 0, 0);
+            add(out, p + "behind", name + "＋奥にチェスト", g, "＋奥にチェスト", t, 1, true, 0, 0);
+            for (int n = 1; n <= 3; n++) {
+                add(out, p + "skeleton" + n, name + "＋スケルトン" + n + "体", g, "＋スケルトン" + n + "体", t, 0, false, 0, n, 0);
             }
         }
         for (int n = 1; n <= 5; n++) {
@@ -143,9 +164,30 @@ public final class CalibrationCase {
         return out;
     }
 
-    /** 名前を引くための全部の配置(結果の表示・report で使う) */
+    /** 名前を引くための全部の配置(結果の表示・report で使う)。前の版で測った配置も、名前を出すために入れる */
     public static List<CalibrationCase> all() {
-        List<CalibrationCase> out = suite(SUITE_ALL);
+        // 前の版の配置は、同じ見出しの今の配置のすぐ後ろ(ほかのスポナーはチェストのみの前)に並べる
+        List<CalibrationCase> out = new ArrayList<>();
+        List<CalibrationCase> old = legacy();
+        boolean otherDone = false;
+        for (CalibrationCase c : suite(SUITE_ALL)) {
+            if (!otherDone && GROUP_NONE.equals(c.group)) {
+                for (CalibrationCase o : old) {
+                    if (GROUP_OTHER.equals(o.group)) {
+                        out.add(o);
+                    }
+                }
+                otherDone = true;
+            }
+            out.add(c);
+            if (c.id.equals("sf_skeleton3") && c.mode == 3) {
+                for (CalibrationCase o : old) {
+                    if (GROUP_SF.equals(o.group)) {
+                        out.add(o);
+                    }
+                }
+            }
+        }
         out.addAll(suite(SUITE_ALL, true));
         return out;
     }
@@ -160,6 +202,17 @@ public final class CalibrationCase {
         for (int mode = 0; mode < 4; mode++) {
             out.add(new CalibrationCase(id, label, group, item, type, mode, chests, behind, zombies, skeletons, hidden));
         }
+    }
+
+    /** 前の版だけで測っていた配置(シルバーフィッシュ＋ゾンビ、ブレイズ・マグマキューブのスポナー)。今は測らない */
+    private static List<CalibrationCase> legacy() {
+        List<CalibrationCase> out = new ArrayList<>();
+        for (int n = 1; n <= 5; n++) {
+            add(out, "sf_zombie" + n, "シルバーフィッシュ＋ゾンビ" + n + "体", GROUP_SF, "＋ゾンビ" + n + "体", "silverfish", 0, false, n, 0);
+        }
+        add(out, "blaze", "ブレイズのスポナー", GROUP_OTHER, "ブレイズ", "blaze", 0, false, 0, 0);
+        add(out, "magma_cube", "マグマキューブのスポナー", GROUP_OTHER, "マグマキューブ", "magma_cube", 0, false, 0, 0);
+        return out;
     }
 
     /** 結果ファイルの中の名前(変えない) */

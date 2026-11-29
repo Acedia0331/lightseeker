@@ -172,7 +172,7 @@ public final class SettingDocs {
             + "終了後はこの画面に戻ります。\n"
             + "測定中はマウスやキーに触れないでください。\n"
             + "Escで中止できます(それまでの結果は残ります)。\n"
-            + "いつものワールドは変更しません。";
+            + "他のワールドは変更しません。";
     public static final String PRENAV_IN_WORLD = "ワールド内では始められません。\n"
             + "タイトル画面から測定を始めてください。";
     public static final String PRENAV_MODE = "円グラフを読むときの画面状態を選びます。\n\n"

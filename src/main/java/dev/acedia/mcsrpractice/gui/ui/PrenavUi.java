@@ -74,7 +74,8 @@ final class PrenavUi {
                 final String g = group;
                 Row head = Row.subhead(group, groupDoc(group)).icon(() -> PrenavIcons.groupStack(g));
                 // mob はスポーンエッグではなく模型
-                String gm = CalibrationCase.GROUP_SF.equals(g) ? "silverfish" : CalibrationCase.baseIdOfGroup(g);
+                String gt = CalibrationCase.typeOfGroup(g);
+                String gm = gt != null ? gt : CalibrationCase.baseIdOfGroup(g);
                 UiModel.IconPainter gp = gm == null ? null : MobModels.mobPainter(gm);
                 if (gp != null) {
                     head.painter(gp);
@@ -83,9 +84,10 @@ final class PrenavUi {
             }
             final String id = line.id;
             Row row = Row.meter(line.item, line.b, line.u, detail(line)).icon(() -> PrenavIcons.stack(id));
-            UiModel.IconPainter p = MobModels.mobPainter(CalibrationCase.baseId(id));
-            if (p != null && !CalibrationCase.baseId(id).equals("silverfish")) {
-                row.painter(p); // シルバーフィッシュの行はスポナー(見出しがシルバーフィッシュ)
+            // スポナーの見出しの下の行はアイテム(スポナー・チェスト・弓)。前の版の「ほかのスポナー」の行だけ mob の模型
+            UiModel.IconPainter p = CalibrationCase.GROUP_OTHER.equals(line.group) ? MobModels.mobPainter(CalibrationCase.baseId(id)) : null;
+            if (p != null) {
+                row.painter(p);
             }
             out.add(row);
         }

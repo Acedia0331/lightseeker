@@ -280,7 +280,7 @@ public final class RunRecorder {
         close(eventOut);
         trackOut = null;
         eventOut = null;
-        // すぐリセットした(1秒未満の)試行は残さない。
+        // すぐリセットした(1秒未満の)試行と、新しいワールドではない(練習マップ・作ってから時間がたったワールドの)ランで区切りを1つも通らなかったものは残さない
         if (current != null && (current.ticks < 20 || !Boolean.TRUE.equals(current.fresh) && current.splits.isEmpty())) {
             try (java.util.stream.Stream<Path> s = Files.walk(RunStore.dir(current.id))) {
                 s.sorted(java.util.Comparator.reverseOrder()).forEach(f -> {

@@ -9,10 +9,8 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.registry.Registry;
 import net.minecraft.util.registry.RegistryKey;
 import net.minecraft.world.ChunkSerializer;
 import net.minecraft.world.World;
@@ -459,7 +457,14 @@ public final class RunSections {
         Map<File, RegionFile> open = new HashMap<>();
         try {
             for (CompoundTag one : r.chunks.values()) {
-                RegistryKey<World> key = RegistryKey.of(Registry.DIMENSION, new Identifier(one.getString("Dim")));
+                // バニラの3つのディメンションだけ(ファイルを書き換えられても、ワールドのフォルダの外に書かない)
+                String dim = one.getString("Dim");
+                RegistryKey<World> key = World.OVERWORLD.getValue().toString().equals(dim) ? World.OVERWORLD
+                        : World.NETHER.getValue().toString().equals(dim) ? World.NETHER
+                        : World.END.getValue().toString().equals(dim) ? World.END : null;
+                if (key == null) {
+                    continue;
+                }
                 File region = new File(session.getWorldDirectory(key), "region");
                 if (!region.isDirectory() && !region.mkdirs()) {
                     continue;

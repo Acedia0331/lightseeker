@@ -39,13 +39,39 @@ public final class PrenavIcons {
     }
 
     public static ItemStack groupStack(String group) {
+        String type = CalibrationCase.typeOfGroup(group);
         return STACKS.computeIfAbsent("group:" + group, k -> new ItemStack(
-                CalibrationCase.GROUP_SF.equals(group) ? Items.SILVERFISH_SPAWN_EGG
+                type != null ? egg(type)
                         : CalibrationCase.GROUP_NONE.equals(group) ? Items.CHEST
                         : CalibrationCase.baseIdOfGroup(group) != null ? item(CalibrationCase.baseIdOfGroup(group)) : Items.SPAWNER));
     }
 
+    /** スポナーの見出しのスポーンエッグ */
+    private static Item egg(String type) {
+        switch (type) {
+            case "silverfish":
+                return Items.SILVERFISH_SPAWN_EGG;
+            case "zombie":
+                return Items.ZOMBIE_SPAWN_EGG;
+            case "skeleton":
+                return Items.SKELETON_SPAWN_EGG;
+            case "spider":
+                return Items.SPIDER_SPAWN_EGG;
+            case "cave_spider":
+                return Items.CAVE_SPIDER_SPAWN_EGG;
+            default:
+                return Items.SPAWNER;
+        }
+    }
+
     private static Item item(String id) {
+        // スポナーごとの配置(zombie_front・zombie_behind・zombie_skeleton1 など)
+        if (id.endsWith("_front") || id.endsWith("_behind")) {
+            return Items.CHEST;
+        }
+        if (id.matches(".+_skeleton\\d+")) {
+            return Items.BOW;
+        }
         switch (id) {
             case "silverfish":
                 return Items.SPAWNER;
@@ -72,14 +98,11 @@ public final class PrenavIcons {
                 return Items.PORKCHOP;
             case "empty":
                 return Items.BARRIER;
-            case "zombie":
-                return Items.ZOMBIE_SPAWN_EGG;
+            case "zombie": // スポナーのみ(見出しの下の行はスポナー)
             case "skeleton":
-                return Items.SKELETON_SPAWN_EGG;
             case "spider":
-                return Items.SPIDER_SPAWN_EGG;
             case "cave_spider":
-                return Items.CAVE_SPIDER_SPAWN_EGG;
+                return Items.SPAWNER;
             case "blaze":
                 return Items.BLAZE_SPAWN_EGG;
             case "pig":
@@ -117,6 +140,12 @@ public final class PrenavIcons {
         for (int n : new int[]{1, 2, 3, 5}) {
             put(out, "sf_skeleton" + n, bow);
         }
+        for (String t : new String[]{"zombie", "skeleton", "spider", "cave_spider"}) {
+            put(out, t, spawner); // スポナーのみの行
+            for (int n = 1; n <= 3; n++) {
+                put(out, t + "_skeleton" + n, bow);
+            }
+        }
         BufferedImage flesh = tex.apply("textures/item/rotten_flesh.png");
         for (int n = 1; n <= 5; n++) {
             put(out, "sf_zombie" + n, flesh);
@@ -125,10 +154,10 @@ public final class PrenavIcons {
         put(out, "sf_hidden150", porkchop);
 
         put(out, "group:" + CalibrationCase.GROUP_SF, silverfish(tex));
-        put(out, "zombie", headFront(tex, "textures/entity/zombie/zombie.png", true));
-        put(out, "skeleton", headFront(tex, "textures/entity/skeleton/skeleton.png", true));
-        put(out, "spider", spider(tex, "textures/entity/spider/spider.png"));
-        put(out, "cave_spider", caveSpider(tex));
+        put(out, "group:" + CalibrationCase.groupOf("zombie"), headFront(tex, "textures/entity/zombie/zombie.png", true));
+        put(out, "group:" + CalibrationCase.groupOf("skeleton"), headFront(tex, "textures/entity/skeleton/skeleton.png", true));
+        put(out, "group:" + CalibrationCase.groupOf("spider"), spider(tex, "textures/entity/spider/spider.png"));
+        put(out, "group:" + CalibrationCase.groupOf("cave_spider"), caveSpider(tex));
         put(out, "blaze", headFront(tex, "textures/entity/blaze.png", false));
         put(out, "pig", pig(tex));
         put(out, "magma_cube", magmaCube(tex));
