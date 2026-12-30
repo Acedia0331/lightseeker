@@ -559,13 +559,12 @@ public final class IconHud {
                 x -= 14;
             }
         }
-        // ⑤ 交易: 進行状態と残り時間
+        // ⑤ 交易: 残っている金の数と、全部交易し終えるまでの時間
         PiglinMonitor pm = PiglinMonitor.INSTANCE;
         PiglinMonitor.Progress barter = pm.progress;
-        if (PracticeConfig.piglinDisplay && pm.snapshotWorld != null && pm.snapshotWorld == ServerView.world(mc)
-                && (PracticeConfig.iconNumBarter && (barter.left > 0 || barter.recent) || PracticeConfig.piglinAdmireLine && barter.left > 0)) {
-            x -= barterIcon(m, mc, tr, PracticeConfig.iconNumBarter ? barter.done + "/" + barter.goal : null,
-                    PracticeConfig.piglinAdmireLine ? barter.left : -1, barter.longest, barter.left > 0, x, y);
+        if (PracticeConfig.piglinDisplay && PracticeConfig.piglinAdmireLine && barter.gold > 0
+                && pm.snapshotWorld != null && pm.snapshotWorld == ServerView.world(mc)) {
+            x -= barterIcon(m, mc, tr, barter.gold, barter.left, x, y);
         }
         return x;
     }
@@ -704,25 +703,15 @@ public final class IconHud {
     }
 
     /**
-     * 交易のアイコン(設定画面の見本からも使う)。縁 = 交易中は黄・止まっていれば灰。
-     * 上 = 交易した回数/合計(progress。null なら出さない)、下 = 全部終わるまでの残り時間のバーと秒数(left が 0 なら出さない。-1 = 残り時間の表示が OFF)。次のアイコンまでの幅を返す
+     * 交易のアイコン(設定画面の見本からも使う)。右下 = 残っている金の数(インベントリのスタック数と同じ形)、
+     * 上 = 全部終わるまでの秒数。次のアイコンまでの幅を返す
      */
-    public static int barterIcon(MatrixStack m, MinecraftClient mc, TextRenderer tr, String progress, int left, int longest, boolean active, int x, int y) {
-        if (left >= 0) {
-            y -= 5; // アイコンの下に、バーと秒数の両方が入るように
-        }
-        itemWithRing(mc, GOLD, x, y, active ? 0xFFFFD030 : 0xFF808080);
-        double w = 0.0D;
-        if (progress != null) {
-            number(m, tr, progress, x, y, 0xFFE060);
-            w = tr.getWidth(progress) * 0.75D;
-        }
-        if (left > 0) {
-            String time = String.format(Locale.ROOT, "%.1fs", left / 20.0D);
-            gauge(m, x, y + 17, left / (double) Math.max(1, longest), 0xFFFFD030);
-            number(m, tr, time, x, y + 27, 0xFFFFFF);
-            w = Math.max(w, tr.getWidth(time) * 0.75D);
-        }
+    public static int barterIcon(MatrixStack m, MinecraftClient mc, TextRenderer tr, int gold, int left, int x, int y) {
+        itemWithRing(mc, GOLD, x, y, 0xFFFFD030);
+        mc.getItemRenderer().renderGuiItemOverlay(tr, GOLD, x, y, String.valueOf(gold));
+        String time = String.format(Locale.ROOT, "%.1fs", left / 20.0D);
+        number(m, tr, time, x, y, 0xFFFFFF);
+        double w = tr.getWidth(time) * 0.75D;
         // はみ出す分だけ次のアイコンを左にずらす
         return Math.max(SLOT + 4, ((int) Math.ceil(w) + 16) / 2 + 4 + 2);
     }

@@ -1,6 +1,5 @@
 package dev.acedia.mcsrpractice.gui.ui;
 
-import dev.acedia.mcsrpractice.analysis.PiglinMonitor;
 import static dev.acedia.mcsrpractice.gui.ui.MobModels.*;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.flat;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.ease;
@@ -11,7 +10,6 @@ import dev.acedia.mcsrpractice.config.PracticeConfig;
 import dev.acedia.mcsrpractice.gui.ui.UiModel.Preview;
 import dev.acedia.mcsrpractice.state.IconHud;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.OverlayTexture;
@@ -34,7 +32,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.text.TranslatableText;
 import net.minecraft.util.Arm;
-import net.minecraft.util.Identifier;
 
 /**
  * Mob Aura の見本。人・mob は本物のモデルとテクスチャを横から描く(ワールド・エンティティは作らない)。
@@ -271,7 +268,7 @@ final class MobAuraPreviews {
         }
     }
 
-    // ------------------------------------------------------------ ⑤ 交易の残り時間の表示
+    // ------------------------------------------------------------ ⑤ 交易の進行状態の表示
 
     static Preview admire() {
         return (dh, m, x, y, w) -> {
@@ -284,7 +281,7 @@ final class MobAuraPreviews {
                 RenderSystem.pushMatrix();
                 try {
                     int left = t >= hold && t < give ? (int) ((give - t) / 50) : 0;
-                    hud(m, 8, 10, 1.0F, null, left, left > 0, false);
+                    hud(m, 8, 10, 1.0F, left > 0 ? 1 : 0, left);
                 } finally {
                     RenderSystem.popMatrix();
                 }
@@ -377,7 +374,7 @@ final class MobAuraPreviews {
 
     // ------------------------------------------------------------ ② ピグリンと交易(カード全体)
 
-    /** 怒って追ってくる(オレンジに光る・理由のアイコン)→ 金を落とす → 眺める(残り時間が減る)→ 交易品と同時に回数が増える */
+    /** 怒って追ってくる(オレンジに光る・理由のアイコン)→ 金を落とす → 眺める(残り時間が減る)→ 交易品 */
     static Preview card() {
         return (dh, m, x, y, w) -> {
             long t = at(1400 + holdAt(94, 0) + ADMIRE_MS + 2200);
@@ -406,23 +403,26 @@ final class MobAuraPreviews {
         } else {
             admireScene(s, m, t - 1400, true, PEARL, false, 94, 0);
         }
-        // ホットバーの左の交易のアイコン(左上に小さく)。金を拾うと合計が、交易品を投げると回数が増える
+        // ホットバーの左の交易のアイコン(左上に小さく)。ピグリンが金を持っている間だけ出る
         long hold = 1400 + holdAt(94, 0), give = hold + ADMIRE_MS;
         RenderSystem.pushMatrix();
         try {
-            hudCorner(m, (t >= give ? 3 : 2) + "/" + (t >= hold ? 3 : 2), t >= hold && t < give ? (int) ((give - t) / 50) : 0);
+            hudCorner(m, t >= hold && t < give ? 1 : 0, t >= hold && t < give ? (int) ((give - t) / 50) : 0);
         } finally {
             RenderSystem.popMatrix();
         }
     }
 
     /** シーンの左上(シーンの座標)に HUD の交易アイコンを描く */
-    static void hudCorner(MatrixStack m, String progress, int left) {
-        hud(m, 6, 10, 0.6F, progress, left, left > 0, false);
+    static void hudCorner(MatrixStack m, int gold, int left) {
+        hud(m, 6, 10, 0.8F, gold, left);
     }
 
-    /** シーンの (x, y) に HUD の交易アイコンを描く。k = シーンの 1 単位あたりの大きさ。hotbar ならホットバーの左端も */
-    static void hud(MatrixStack m, float x, float y, float k, String progress, int left, boolean active, boolean hotbar) {
+    /** シーンの (x, y) に HUD の交易アイコンを描く。k = シーンの 1 単位あたりの大きさ */
+    static void hud(MatrixStack m, float x, float y, float k, int gold, int left) {
+        if (gold <= 0) {
+            return; // 金が残っていないときは、実際の表示と同じく何も出さない
+        }
         net.minecraft.util.math.Matrix4f mat = m.peek().getModel();
         net.minecraft.client.util.math.Vector4f p = new net.minecraft.client.util.math.Vector4f(x, y, 0, 1);
         p.transform(mat);
@@ -432,32 +432,7 @@ final class MobAuraPreviews {
         RenderSystem.translatef(p.getX(), p.getY(), 500);
         RenderSystem.scalef(sc, sc, 1);
         MatrixStack ms = new MatrixStack();
-        IconHud.barterIcon(ms, mc(), mc().textRenderer, progress, left, PiglinMonitor.BARTER_TICKS, active, 0, 0);
-        if (hotbar) {
-            mc().getTextureManager().bindTexture(WIDGETS);
-            RenderSystem.color4f(1, 1, 1, 1);
-            DrawableHelper.drawTexture(ms, 22, -1, 0, 0, 0, 60, 22, 256, 256);
-        }
+        IconHud.barterIcon(ms, mc(), mc().textRenderer, gold, left, 0, 0);
         flat();
-    }
-
-    // ------------------------------------------------------------ ⑥ 交易の進行状態の表示
-
-    /** 64個の金を8体で交易しているときの、実際の HUD(IconHud)を大きく。ほかの見本と同じ 8×6 のネザーの場面に置く */
-    static Preview progress() {
-        return (dh, m, x, y, w) -> {
-            int done = (int) (at(9000L) / 1000) * 8;
-            try (PreviewScene s = new PreviewScene(w)) {
-                int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.NETHER);
-                ground(s, m, NETHERRACK, COLS, H);
-                RenderSystem.pushMatrix();
-                try {
-                    hud(m, 12, 34, 1.25F, done + "/64", -1, done < 64, true);
-                } finally {
-                    RenderSystem.popMatrix();
-                }
-                return height;
-            }
-        };
     }
 }

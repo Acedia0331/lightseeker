@@ -614,21 +614,22 @@ public class PracticeUi extends Screen {
                 break;
             }
             // 行の頭の {icon:名前} はアイコンにする。練習の記録のシード値と同じ 8px・文字は x+11、同じ高さ
-            java.util.regex.Matcher mark = DocIcons.MARK.matcher(para);
-            UiModel.IconPainter icon = mark.find() ? DocIcons.get(mark.group(1)) : null;
-            if (icon == null) {
+            DocIcons.Line row = new DocIcons.Line(para);
+            if (row.icons.isEmpty()) {
                 for (String line : wrap(para, asideW - 16)) {
                     text(m, line, ax + 8, ty, 0xFFB4BCC6);
                     ty += 10;
                 }
                 continue;
             }
-            List<String> lines = wrap(para.substring(mark.end()), asideW - 16 - DocIcons.INDENT);
+            List<String> lines = wrap(row.text, asideW - 16 - row.indent());
             int blockH = Math.max(DocIcons.ROW, lines.size() * 10);
-            paintIcon(m, icon, ax + 8, ty, DocIcons.SIZE);
+            for (int i = 0; i < row.icons.size(); i++) {
+                paintIcon(m, row.icons.get(i), ax + 8 + i * DocIcons.INDENT, ty, DocIcons.SIZE);
+            }
             int ly = ty;
             for (String line : lines) {
-                text(m, line, ax + 8 + DocIcons.INDENT, ly, 0xFFB4BCC6);
+                text(m, line, ax + 8 + row.indent(), ly, 0xFFB4BCC6);
                 ly += 10;
             }
             ty += blockH;
@@ -652,9 +653,9 @@ public class PracticeUi extends Screen {
     private int docHeight(String doc, int asideW) {
         int hgt = 0;
         for (String para : doc.split("\n", -1)) {
-            java.util.regex.Matcher mark = DocIcons.MARK.matcher(para);
-            if (mark.find() && DocIcons.get(mark.group(1)) != null) {
-                hgt += Math.max(DocIcons.ROW, wrap(para.substring(mark.end()), asideW - 16 - DocIcons.INDENT).size() * 10);
+            DocIcons.Line row = new DocIcons.Line(para);
+            if (!row.icons.isEmpty()) {
+                hgt += Math.max(DocIcons.ROW, wrap(row.text, asideW - 16 - row.indent()).size() * 10);
             } else {
                 hgt += wrap(para, asideW - 16).size() * 10;
             }

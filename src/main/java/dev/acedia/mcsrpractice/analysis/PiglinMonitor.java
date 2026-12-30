@@ -17,11 +17,9 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.GameRules;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,37 +73,24 @@ public final class PiglinMonitor {
     public volatile ServerWorld snapshotWorld;
     /** 交易の進み具合。同じ tick に読んだ値をまとめて渡す */
     public static final class Progress {
-        /** このワールド(セーブデータ)で交易した回数(ディメンションを移っても数え直さない) */
-        public final int done;
-        /** 今ある金インゴット(移動せずに拾えるものと交易中のもの)を交易し終えたときの回数 */
-        public final int goal;
-        /** 全部交易し終えるまでの tick(0 = 交易していない) */
+        /** 残っている金インゴットの数(移動せずに拾えるものと交易中のもの) */
+        public final int gold;
+        /** 全部交易し終えるまでの tick(0 = 残っていない) */
         public final int left;
-        /** left がこの交易の中で一番長かったときの値(バーの長さの元) */
-        public final int longest;
-        /** 直近60秒に交易したか */
-        public final boolean recent;
 
-        Progress(int done, int goal, int left, int longest, boolean recent) {
-            this.done = done;
-            this.goal = goal;
+        Progress(int gold, int left) {
+            this.gold = gold;
             this.left = left;
-            this.longest = longest;
-            this.recent = recent;
         }
     }
 
-    public volatile Progress progress = new Progress(0, 0, 0, 0, false);
+    public volatile Progress progress = new Progress(0, 0);
 
     // サーバースレッドだけで触る
     private Cause pendingCause;
     /** 怒った理由。エンティティ id ではなく UUID で覚える(読み込み直し・クイックロードで id が変わっても残る) */
     private final Map<UUID, Cause> causes = new HashMap<>();
-    private final Deque<Long> barterTimes = new ArrayDeque<>();
-    private int bartersTotal;
-    private int longest;
     private int cooldown;
-    private ServerWorld lastWorld;
     private Object lastServer;
 
     private PiglinMonitor() {
@@ -151,9 +136,6 @@ public final class PiglinMonitor {
     }
 
     public void onBarter(PiglinEntity piglin, List<ItemStack> items) {
-        long t = piglin.world.getTime();
-        barterTimes.addLast(t);
-        bartersTotal++;
         StringBuilder sb = new StringBuilder();
         for (ItemStack s : items) {
             if (sb.length() > 0) {
@@ -171,18 +153,7 @@ public final class PiglinMonitor {
         }
         if (world.getServer() != lastServer) {
             lastServer = world.getServer();
-            bartersTotal = 0;
-            longest = 0;
             causes.clear(); // 理由はディメンションを移っても残し、別のワールドに入ったら消す
-        }
-        if (world != lastWorld) {
-            lastWorld = world;
-            barterTimes.clear();
-            longest = 0;
-        }
-        long now = world.getTime();
-        while (!barterTimes.isEmpty() && now - barterTimes.peekFirst() > 1200L) {
-            barterTimes.removeFirst();
         }
         if (--cooldown > 0) {
             return;
@@ -223,7 +194,7 @@ public final class PiglinMonitor {
     private Progress readProgress(ServerWorld world, List<PiglinEntity> piglins) {
         boolean pickup = world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING);
         int[] free = new int[piglins.size()];
-        int goal = bartersTotal;
+        int gold = 0;
         Map<ItemEntity, BitSet> reach = new LinkedHashMap<>();
         for (int i = 0; i < free.length; i++) {
             PiglinEntity p = piglins.get(i);
@@ -232,7 +203,7 @@ public final class PiglinMonitor {
             }
             Brain<?> brain = p.getBrain();
             if (p.getOffHandStack().getItem() == Items.GOLD_INGOT) {
-                goal++;
+                gold++;
                 Optional<? extends Memory<?>> admire = ((BrainAccessor) brain).mcsrpractice$getMemories().get(MemoryModuleType.ADMIRING_ITEM);
                 free[i] = admire != null && admire.isPresent()
                         ? (int) Math.min(ADMIRE_TICKS, ((MemoryAccessor) admire.get()).mcsrpractice$getExpiry()) : 1;
@@ -251,11 +222,9 @@ public final class PiglinMonitor {
         List<BarterPlan.Pile> piles = new ArrayList<>();
         for (Map.Entry<ItemEntity, BitSet> en : reach.entrySet()) {
             int count = en.getKey().getStack().getCount();
-            goal += count;
+            gold += count;
             piles.add(new BarterPlan.Pile(count, ((ItemEntityAccessor) en.getKey()).mcsrpractice$getPickupDelay(), en.getValue()));
         }
-        int left = BarterPlan.ticks(free, piles, BARTER_TICKS);
-        longest = left == 0 ? 0 : Math.max(longest, left);
-        return new Progress(bartersTotal, goal, left, longest, !barterTimes.isEmpty());
+        return new Progress(gold, BarterPlan.ticks(free, piles, BARTER_TICKS));
     }
 }

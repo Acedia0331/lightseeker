@@ -101,9 +101,6 @@ public final class SettingDocs {
     public static final String DAMAGE_WAVE_SOUND = "爆破するタイミングを音符ブロックの音で知らせます。\n"
             + "低い音が3回鳴った後の高い音が理想のタイミングです。";
     // ---- アイコンに添える数字
-    public static final String NUM_BARTER = "このワールドで交易した回数と合計を、ホットバーの左に表示します。\n"
-            + "合計は、今までに交易した回数と、今ある金インゴットの数を足したものです。\n"
-            + "\n移動せずに拾える金インゴットと、交易中の金インゴットを数えます。";
     // 行の頭の {icon:名前} は、説明文の中でアイコンに置き換わる(DocIcons)
     public static final String PIGLIN_ANGRY_BOX = "怒っているピグリンを発光させます。\n\n"
             + "{icon:piglin_angry}金を渡せば気がそれる\n"
@@ -113,7 +110,7 @@ public final class SettingDocs {
             + "{icon:gold_block}金を壊した\n"
             + "{icon:iron_sword}攻撃した\n"
             + "{icon:golden_helmet}金の防具を着けていない";
-    public static final String PIGLIN_ADMIRE_LINE = "ピグリンが移動せずに拾える金インゴットをすべて交易し終えるまでの残り時間を、ホットバーの左に黄色のバーと秒数で表示します。";
+    public static final String PIGLIN_ADMIRE_LINE = "残っている金の数と、交易が終わるまでの時間を表示します。";
 
     // ---- 判定・状態
     public static final String ATTACK = "攻撃の溜め具合と、相手までの距離をホットバーの左に2秒間表示します。\n"
@@ -133,7 +130,7 @@ public final class SettingDocs {
             + "上の数字  金を眺めているピグリンの数\n"
             + "下のバー  交易品を落とすまでの残り時間(一番早いもの)\n\n"
             + "シングルプレイのみ対応。";
-    public static final String PIGLIN = "ピグリンが怒っているかを頭の上に、交易の進み具合をホットバーの左に表示します。";
+    public static final String PIGLIN = "ピグリンの怒り状態と、交易の進行状態を表示します。";
 
     // ---- ルート(自分の線)
     public static final String ROUTE = "プレイヤーの通過したルートを白い線で表示します。\n"
@@ -190,7 +187,11 @@ public final class SettingDocs {
             + "前回と同じ設定なら、前回との差も表示します。";
     public static final String PRENAV_FOLDER = "画像・表・測定値が入ったフォルダを開きます。";
 
-    public static final String SILVERFISH_BOX = "プレイヤーから64ブロック以内のスポナーを壁越しに枠で囲みます。";
+    public static final String SILVERFISH_BOX = "プレイヤーの近くのスポナーを枠で囲んで表示します。\n\n"
+            + "{icon:spawner_silverfish}{icon:silverfish}シルバーフィッシュ\n"
+            + "{icon:spawner_blaze}{icon:blaze}ブレイズ\n"
+            + "{icon:spawner_magma_cube}{icon:magma_cube}マグマキューブ\n"
+            + "{icon:spawner_other}{icon:zombie}その他";
     public static final String FINDER_PIE = FINDER_VISIBLE_DOC;
     public static final String PIE_HIDE = "円グラフを開いている間、このModのアイコン・文字・軌道線・枠などの表示を止め、円グラフの値がずれる事を防ぎます。";
     public static final String FINDER_STRIP = "円グラフを閉じている間も、視界内のスポナーのアイコンをホットバーの左に表示します。";

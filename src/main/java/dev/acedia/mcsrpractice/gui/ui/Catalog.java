@@ -79,7 +79,7 @@ final class Catalog {
                         .preview(MobAuraPreviews.invul())
                         .master(() -> PracticeConfig.mobInvulnerability, v -> PracticeConfig.mobInvulnerability = v)
                         .doc(SettingDocs.MOB_INVUL))
-                .add(new Card("piglin", "ピグリンと交易", "怒り状態と、交易の進み具合を表示する", icon(Items.GOLD_INGOT))
+                .add(new Card("piglin", "ピグリンと交易", "怒り状態と交易の進行状態を表示する", icon(Items.GOLD_INGOT))
                         .preview(MobAuraPreviews.card())
                         .master(() -> PracticeConfig.piglinDisplay, v -> PracticeConfig.piglinDisplay = v)
                         .doc(SettingDocs.PIGLIN)
@@ -87,9 +87,7 @@ final class Catalog {
                                         SettingDocs.PIGLIN_ANGRY_BOX).preview(MobAuraPreviews.chase()),
                                 Row.toggle("怒った理由の表示", () -> PracticeConfig.piglinAngryIcon, v -> PracticeConfig.piglinAngryIcon = v,
                                         SettingDocs.PIGLIN_ANGRY_ICON).preview(MobAuraPreviews.reasons()),
-                                Row.toggle("交易の進行状態の表示", () -> PracticeConfig.iconNumBarter, v -> PracticeConfig.iconNumBarter = v,
-                                        SettingDocs.NUM_BARTER).preview(MobAuraPreviews.progress()),
-                                Row.toggle("交易の残り時間の表示", () -> PracticeConfig.piglinAdmireLine, v -> PracticeConfig.piglinAdmireLine = v,
+                                Row.toggle("交易の進行状態の表示", () -> PracticeConfig.piglinAdmireLine, v -> PracticeConfig.piglinAdmireLine = v,
                                         SettingDocs.PIGLIN_ADMIRE_LINE).preview(MobAuraPreviews.admire()))));
 
         gs.add(new Group("Spawner ESP", "スポナーの湧きとpreemptive navigation", icon(Items.SPAWNER))

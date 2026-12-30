@@ -1,14 +1,18 @@
 package dev.acedia.mcsrpractice.gui.ui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.acedia.mcsrpractice.analysis.SilverfishFinder.Kind;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 説明文の行の頭に置くアイコン({icon:名前})。 */
+/** 説明文の行の頭に置くアイコン({icon:名前})。続けて書くと横に並ぶ */
 final class DocIcons {
     private DocIcons() {
     }
@@ -20,6 +24,30 @@ final class DocIcons {
     static final int ROW = 10;
     /** 文字の左端(アイコンの左端から。練習の記録のシード値と同じ) */
     static final int INDENT = 11;
+
+    /** 1行の頭のアイコンと、その後ろの文字 */
+    static final class Line {
+        final List<UiModel.IconPainter> icons = new ArrayList<>();
+        final String text;
+
+        Line(String para) {
+            Matcher mark = MARK.matcher(para);
+            while (mark.find()) {
+                UiModel.IconPainter icon = get(mark.group(1));
+                if (icon == null) {
+                    break;
+                }
+                icons.add(icon);
+                para = para.substring(mark.end());
+                mark = MARK.matcher(para);
+            }
+            text = para;
+        }
+
+        int indent() {
+            return icons.size() * INDENT;
+        }
+    }
 
     /** 名前に対応するアイコン。知らない名前は null(その行は文字だけで出す) */
     static UiModel.IconPainter get(String key) {
@@ -38,6 +66,20 @@ final class DocIcons {
                 return ringed(SPAWNER, 0xFFFF4040);
             case "spawner_gray":
                 return ringed(SPAWNER, 0xFF808080);
+            // スポナーの枠の色(StateRenderer)と、対応する mob
+            case "spawner_silverfish":
+                return ringed(SPAWNER, Kind.SILVERFISH.color);
+            case "spawner_blaze":
+                return ringed(SPAWNER, Kind.BLAZE.color);
+            case "spawner_magma_cube":
+                return ringed(SPAWNER, Kind.MAGMA_CUBE.color);
+            case "spawner_other":
+                return ringed(SPAWNER, Kind.OTHER.color);
+            case "silverfish":
+            case "blaze":
+            case "magma_cube":
+            case "zombie":
+                return MobModels.mobPainter(key);
             case "boots_green":
                 return ringed(BOOTS, 0xFF40E060);
             case "boots_red":

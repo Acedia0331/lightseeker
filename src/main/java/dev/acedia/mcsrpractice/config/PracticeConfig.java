@@ -130,8 +130,6 @@ public final class PracticeConfig {
     /** アイが落ちる・割れるまでの秒数(標準 4 秒 = 80 tick) */
     public static int eyeLifetimeSec = 4;
     // アイコンの上に小さく添える数字(「アイコンの数字」を項目ごとに分けた)
-    /** 直近1分の交易の数(ピグリンと交易) */
-    public static boolean iconNumBarter = true;
     /** 測れるか黄色のときの予測のずれ(px)(ボート測量) */
     public static boolean iconNumBoat = true;
     /** 投げたエンダーアイを、投げた瞬間に同期していたかで色分けして囲む */
@@ -156,7 +154,7 @@ public final class PracticeConfig {
     public static DisplayLevel spawnerMode = DisplayLevel.ICON;
     /** ピグリンに直接付ける表示(敵対の枠と原因のアイコン)と、交易の表示 */
     public static boolean piglinDisplay = true;
-    /** ピグリンの表示の中身: 怒っているときの枠 / 怒っている理由のアイコン / 交易の残り時間(交易の進行状態は iconNumBarter) */
+    /** ピグリンの表示の中身: 怒っているときの枠 / 怒っている理由のアイコン / 交易の進行状態 */
     public static boolean piglinAngryBox = true;
     public static boolean piglinAngryIcon = true;
     public static boolean piglinAdmireLine = true;
@@ -441,7 +439,6 @@ public final class PracticeConfig {
         }
         routePearl = Boolean.parseBoolean(p.getProperty("route.pearl", String.valueOf(routePearl)));
         modLanguage = p.getProperty("language", modLanguage);
-        iconNumBarter = Boolean.parseBoolean(p.getProperty("state.iconNum.barter", String.valueOf(iconNumBarter)));
         iconNumBoat = Boolean.parseBoolean(p.getProperty("state.iconNum.boat", String.valueOf(iconNumBoat)));
         mobInvulnerability = Boolean.parseBoolean(p.getProperty("state.mobInvulnerability", String.valueOf(mobInvulnerability)));
         nbResolutionHeight = (int) doubleProp(p, "ninjabrain.resolutionHeight", nbResolutionHeight, 1, 16384);
@@ -560,7 +557,6 @@ public final class PracticeConfig {
         p.setProperty("route.when", routeWhen.name());
         p.setProperty("route.pearl", String.valueOf(routePearl));
         p.setProperty("language", modLanguage);
-        p.setProperty("state.iconNum.barter", String.valueOf(iconNumBarter));
         p.setProperty("state.iconNum.boat", String.valueOf(iconNumBoat));
         p.setProperty("state.mobInvulnerability", String.valueOf(mobInvulnerability));
         p.setProperty("ninjabrain.resolutionHeight", String.valueOf(nbResolutionHeight));
