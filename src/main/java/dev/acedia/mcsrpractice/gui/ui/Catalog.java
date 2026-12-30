@@ -22,6 +22,8 @@ import net.minecraft.client.options.KeyBinding;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.potion.PotionUtil;
+import net.minecraft.potion.Potions;
 import net.minecraft.text.TranslatableText;
 
 import java.util.ArrayList;
@@ -74,7 +76,12 @@ final class Catalog {
                         .doc(SettingDocs.HANG)
                         .preview(ProjectilePreviews.hang()))); // 必要な描画距離の目安はいつも出す
 
-        gs.add(new Group("Mob Aura", "無敵時間とピグリン交易", icon(Items.DIAMOND_SWORD))
+        gs.add(new Group("Mob Aura", "残り体力・無敵時間・ピグリン交易", icon(Items.DIAMOND_SWORD))
+                .add(new Card("mobhealth", "mobの残り体力の表示", "mobの残り体力を表示する",
+                        () -> PotionUtil.setPotion(new ItemStack(Items.POTION), Potions.HEALING))
+                        .preview(MobAuraPreviews.health())
+                        .master(() -> PracticeConfig.mobHealth, v -> PracticeConfig.mobHealth = v)
+                        .doc(SettingDocs.MOB_HEALTH))
                 .add(new Card("invul", "無敵時間の表示", "無敵時間中のmobの表示を変更する。", icon(Items.SHIELD))
                         .preview(MobAuraPreviews.invul())
                         .master(() -> PracticeConfig.mobInvulnerability, v -> PracticeConfig.mobInvulnerability = v)

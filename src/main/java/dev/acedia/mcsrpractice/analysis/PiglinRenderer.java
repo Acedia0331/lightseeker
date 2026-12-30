@@ -64,10 +64,12 @@ public final class PiglinRenderer {
                 continue;
             }
             Box b = TrajectoryRenderer.renderBox(e);
+            // 残り体力を出しているときは、その上に
+            double up = Math.max(0.55D, MobHealthRenderer.top(mc, e) + 0.25D);
             MatrixStack ms = new MatrixStack();
             ms.multiply(Vector3f.POSITIVE_X.getDegreesQuaternion(camera.getPitch()));
             ms.multiply(Vector3f.POSITIVE_Y.getDegreesQuaternion(camera.getYaw() + 180.0F));
-            ms.translate((b.minX + b.maxX) / 2.0D - cam.x, b.maxY + 0.55D - cam.y, (b.minZ + b.maxZ) / 2.0D - cam.z);
+            ms.translate((b.minX + b.maxX) / 2.0D - cam.x, b.maxY + up - cam.y, (b.minZ + b.maxZ) / 2.0D - cam.z);
             ms.multiply(camera.getRotation());
             ms.scale(0.4F, 0.4F, 0.4F);
             mc.getItemRenderer().renderItem(icon(in.cause), ModelTransformation.Mode.FIXED, 0xF000F0,

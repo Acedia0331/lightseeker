@@ -21,6 +21,7 @@ public abstract class WorldRendererMixin {
         TrajectoryRenderer.render();
         dev.acedia.mcsrpractice.state.StateRenderer.render();
         dev.acedia.mcsrpractice.record.RouteRenderer.render();
+        dev.acedia.mcsrpractice.analysis.MobHealthRenderer.render();
         dev.acedia.mcsrpractice.analysis.PiglinRenderer.render();
         dev.acedia.mcsrpractice.analysis.SpawnerRenderer.render();
     }

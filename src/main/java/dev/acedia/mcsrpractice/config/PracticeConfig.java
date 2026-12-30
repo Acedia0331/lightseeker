@@ -143,6 +143,8 @@ public final class PracticeConfig {
     public static boolean anyInternals() {
         return saturationMode != DisplayLevel.OFF || exhaustionMode != DisplayLevel.OFF || fireMode != DisplayLevel.OFF;
     }
+    /** ダメージを受けた mob の頭の上に残り体力 */
+    public static boolean mobHealth = false;
     /** モブの当たり判定の枠・ドラゴンの体力バーの縁で無敵時間を表示 */
     public static boolean mobInvulnerability = true;
     // --- ④⑤
@@ -440,6 +442,7 @@ public final class PracticeConfig {
         routePearl = Boolean.parseBoolean(p.getProperty("route.pearl", String.valueOf(routePearl)));
         modLanguage = p.getProperty("language", modLanguage);
         iconNumBoat = Boolean.parseBoolean(p.getProperty("state.iconNum.boat", String.valueOf(iconNumBoat)));
+        mobHealth = Boolean.parseBoolean(p.getProperty("state.mobHealth", String.valueOf(mobHealth)));
         mobInvulnerability = Boolean.parseBoolean(p.getProperty("state.mobInvulnerability", String.valueOf(mobInvulnerability)));
         nbResolutionHeight = (int) doubleProp(p, "ninjabrain.resolutionHeight", nbResolutionHeight, 1, 16384);
         nbBoatStd = doubleProp(p, "ninjabrain.boatStd", nbBoatStd, 1.0E-4D, 1.0E-3D); // 設定画面の選択肢(0.0001〜0.001)に合わせる
@@ -558,6 +561,7 @@ public final class PracticeConfig {
         p.setProperty("route.pearl", String.valueOf(routePearl));
         p.setProperty("language", modLanguage);
         p.setProperty("state.iconNum.boat", String.valueOf(iconNumBoat));
+        p.setProperty("state.mobHealth", String.valueOf(mobHealth));
         p.setProperty("state.mobInvulnerability", String.valueOf(mobInvulnerability));
         p.setProperty("ninjabrain.resolutionHeight", String.valueOf(nbResolutionHeight));
         p.setProperty("ninjabrain.boatStd", String.valueOf(nbBoatStd));

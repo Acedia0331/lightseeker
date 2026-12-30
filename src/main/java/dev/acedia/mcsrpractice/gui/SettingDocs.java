@@ -86,6 +86,7 @@ public final class SettingDocs {
     public static final String SATURATION = "隠し満腹度を金色の縁で表示します。";
     public static final String EXHAUSTION = "次に満腹度(または隠し満腹度)が減るまでの消耗度を表示します。";
     public static final String FIRE = "プレイヤーが燃えている残り時間を、ホットバーの左にtick単位で表示します。";
+    public static final String MOB_HEALTH = "ダメージを受けたmobの頭の上に残り体力を表示します。";
     public static final String MOB_INVUL = "ダメージを受けた直後のモブを水色に発光させます。\n"
             + "この時間中はノックバックせず、前より強い攻撃との差分だけが入ります。\n"
             + "エンダードラゴンはHPバーの色を水色に変更します。";

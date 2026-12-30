@@ -6,6 +6,7 @@ import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.ease;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.clamp;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.span;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.acedia.mcsrpractice.analysis.MobHealthRenderer;
 import dev.acedia.mcsrpractice.config.PracticeConfig;
 import dev.acedia.mcsrpractice.gui.ui.UiModel.Preview;
 import dev.acedia.mcsrpractice.state.IconHud;
@@ -39,6 +40,90 @@ import net.minecraft.util.Arm;
  */
 final class MobAuraPreviews {
     private MobAuraPreviews() {
+    }
+
+    // ------------------------------------------------------------ 残り体力の表示
+
+    static Preview health() {
+        return (dh, m, x, y, w) -> {
+            long t = at(HealthFight.TICKS.size() * 50L);
+            try (PreviewScene s = new PreviewScene(w)) {
+                int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.OVERWORLD);
+                ground(s, m, GRASS, COLS, H);
+                healthScene(m, t / 50.0);
+                return height;
+            }
+        };
+    }
+
+    private static void healthScene(MatrixStack m, double tick) {
+        int i = (int) tick;
+        double f = tick - i;
+        double[] a = HealthFight.TICKS.get(i), b = HealthFight.TICKS.get(Math.min(i + 1, HealthFight.TICKS.size() - 1));
+        double sinceHit = a[4] + f;
+        double step = (b[0] - a[0]) * 20;
+        biped(m, Who.PLAYER, (float) (lerp(f, a[0], b[0]) * 16), FEET, true, (step > 0 ? pose().walk(sinceHit / 20.0 * step / 1.6) : pose().still())
+                .right(sinceHit < 6 ? swing(sinceHit / 6.0) : 0).left(0).holdRight(IRON_SWORD));
+        if (a[5] >= 20) {
+            return; // 倒れて消えた
+        }
+        float zx = (float) (lerp(f, a[1], b[1]) * 16), feet = (float) (FEET - lerp(f, a[2], b[2]) * 16);
+        double arms = -Math.PI / 1.5;
+        Pose p = (a[2] > 0 || a[5] >= 0 ? pose().still() : pose().walk(tick / 20.0 * ZOMBIE_SPEED / 1.6)).right(arms).left(arms);
+        if (a[5] >= 0) {
+            p.fall(90 * Math.min(1, Math.sqrt(Math.max(0, a[5] + f - 1) / 20.0 * 1.6)));
+        }
+        biped(m, Who.ZOMBIE, zx, feet, false, p.hurt(sinceHit < 10 || a[5] >= 0));
+        if (a[3] > 0 && a[3] < 20) {
+            m.push();
+            m.translate(zx, feet - 34, 300);
+            VertexConsumerProvider.Immediate v = mc().getBufferBuilders().getEntityVertexConsumers();
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true); // 縁と中身の前後は深度で決まる
+            MobHealthRenderer.label(m, v, mc().textRenderer, (float) a[3]);
+            v.draw();
+            m.pop();
+            flat();
+        }
+    }
+
+    /** 鉄の剣でゾンビを倒すまで。ダメージ・攻撃の間隔・ノックバック・重力はゲームと同じ値で 1 tick ずつ進める */
+    private static final class HealthFight {
+        /** {プレイヤーの x, ゾンビの x, ゾンビの高さ, 体力, 殴ってからの tick, 倒れてからの tick(-1 = 生きている)}。長さはブロック */
+        static final java.util.List<double[]> TICKS = new java.util.ArrayList<>();
+        /** 鉄の剣 6。ゾンビの防御力 2 で 1.6% 減る */
+        private static final double DAMAGE = 6 * (1 - 0.4 / 25);
+        /** 攻撃速度 1.6 が溜まりきる tick と、手が届く距離(目から 3 ブロック + 体の幅の半分) */
+        private static final int CHARGE = 13;
+        private static final double REACH = 3.2;
+
+        static {
+            double px = 0.6, zx = 6.0, zy = 0, vx = 0, vy = 0, health = 20;
+            int hit = 100, dead = -1;
+            while (dead < 26) {
+                if (dead < 0 && hit >= CHARGE && zx - px <= REACH) {
+                    health = Math.max(0, health - DAMAGE);
+                    hit = 0;
+                    vx = vx / 2 + 0.4;
+                    vy = 0.4;
+                    dead = health > 0 ? -1 : 0;
+                }
+                TICKS.add(new double[]{px, zx, zy, health, hit, dead});
+                boolean ground = zy <= 0;
+                double walk = dead < 0 && ground && hit > 0 ? ZOMBIE_SPEED / 20 * (1 - 0.546) : 0;
+                vx -= walk;
+                zx += vx;
+                zy = Math.max(0, zy + vy);
+                vx *= ground ? 0.546 : 0.91;
+                vy = zy <= 0 ? 0 : (vy - 0.08) * 0.98;
+                // 吹き飛んだ分だけ少し前へ詰める
+                if (dead < 0 && hit >= 6 && hit < 9) {
+                    px += RUN_SPEED / 20;
+                }
+                hit++;
+                dead += dead >= 0 ? 1 : 0;
+            }
+        }
     }
 
     // ------------------------------------------------------------ ① 無敵時間の表示
