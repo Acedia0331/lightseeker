@@ -15,8 +15,8 @@ import java.util.Locale;
 
 /** スポナーの上の文字(壁越し): 湧ける場所の割合(ブレイズだけ)と、次に湧くまでの秒数 */
 public final class SpawnerRenderer {
-    /** この距離までは大きさを変えず、離れたら同じ大きさに見えるように広げる */
-    private static final double FULL_SIZE = 5.0D;
+    /** 1px の大きさ(ブロック)。バニラの名札と同じで、距離で変えない */
+    private static final float SCALE = 0.025F;
 
     private SpawnerRenderer() {
     }
@@ -33,13 +33,12 @@ public final class SpawnerRenderer {
         double dx = s.pos.getX() + 0.5D - cam.x;
         double dy = s.pos.getY() + 1.4D - cam.y;
         double dz = s.pos.getZ() + 0.5D - cam.z;
-        float scale = 0.025F * (float) Math.max(1.0D, Math.sqrt(dx * dx + dy * dy + dz * dz) / FULL_SIZE);
         MatrixStack ms = new MatrixStack();
         ms.multiply(Vector3f.POSITIVE_X.getDegreesQuaternion(camera.getPitch()));
         ms.multiply(Vector3f.POSITIVE_Y.getDegreesQuaternion(camera.getYaw() + 180.0F));
         ms.translate(dx, dy, dz);
         ms.multiply(camera.getRotation());
-        ms.scale(-scale, -scale, scale);
+        ms.scale(-SCALE, -SCALE, SCALE);
 
         VertexConsumerProvider.Immediate vcp = mc.getBufferBuilders().getEntityVertexConsumers();
         RenderSystem.pushMatrix();

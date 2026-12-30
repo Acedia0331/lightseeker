@@ -29,9 +29,9 @@ import java.util.Locale;
  * 体力はバニラがクライアントへ送っている値なので、マルチプレイでも出る
  */
 public final class MobHealthRenderer {
-    private static final double RANGE = 32.0D;
-    /** この距離までは大きさを変えず、離れたら同じ大きさに見えるように広げる(SpawnerRenderer と同じ) */
-    private static final double FULL_SIZE = 5.0D;
+    private static final double RANGE = 16.0D;
+    /** 1px の大きさ(ブロック)。バニラの名札(EntityRenderer.renderLabelIfPresent)と同じで、距離で変えない */
+    private static final float SCALE = 0.025F;
     /** 文字の下端の高さ(頭の上から)。名札があるときはその上 */
     private static final double ABOVE = 0.25D, ABOVE_NAME = 0.8D;
     private static final int HEART = 9, GAP = 2;
@@ -54,13 +54,12 @@ public final class MobHealthRenderer {
                 continue;
             }
             Vec3d at = anchor(mc, e);
-            float scale = scale(at.distanceTo(cam));
             MatrixStack ms = new MatrixStack();
             ms.multiply(Vector3f.POSITIVE_X.getDegreesQuaternion(camera.getPitch()));
             ms.multiply(Vector3f.POSITIVE_Y.getDegreesQuaternion(camera.getYaw() + 180.0F));
             ms.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
             ms.multiply(camera.getRotation());
-            ms.scale(-scale, -scale, scale);
+            ms.scale(-SCALE, -SCALE, SCALE);
             label(ms, vcp, mc.textRenderer, ((LivingEntity) e).getHealth());
         }
         vcp.draw();
@@ -72,7 +71,7 @@ public final class MobHealthRenderer {
         if (!PracticeConfig.mobHealth || !shown(mc, e)) {
             return 0.0D;
         }
-        return above(mc, e) + HEART * scale(anchor(mc, e).distanceTo(mc.gameRenderer.getCamera().getPos()));
+        return above(mc, e) + HEART * SCALE;
     }
 
     private static boolean shown(MinecraftClient mc, Entity e) {
@@ -94,10 +93,6 @@ public final class MobHealthRenderer {
 
     private static double above(MinecraftClient mc, Entity e) {
         return e.hasCustomName() && (e.isCustomNameVisible() || e == mc.targetedEntity) ? ABOVE_NAME : ABOVE;
-    }
-
-    private static float scale(double distance) {
-        return 0.025F * (float) Math.max(1.0D, distance / FULL_SIZE);
     }
 
     /** 小数第1位まで。端数がなければ整数。生きている間は 0 にしない */

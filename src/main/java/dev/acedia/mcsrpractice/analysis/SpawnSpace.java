@@ -155,12 +155,9 @@ final class SpawnSpace {
         addBody(x, y, z, x + 1, y + 1, z + 1);
     }
 
-    /** 表示用の整数。少しでも湧けるなら 0 にせず、少しでもふさがっていれば 100 にしない */
+    /** 表示用の整数。四捨五入し、少しでも湧けるなら 0 にはしない */
     static int percent(double ratio) {
         int v = (int) Math.round(ratio * 100);
-        if (v == 0 && ratio > EPS) {
-            return 1;
-        }
-        return v == 100 && ratio < 1 - EPS ? 99 : v;
+        return v == 0 && ratio > EPS ? 1 : v;
     }
 }
