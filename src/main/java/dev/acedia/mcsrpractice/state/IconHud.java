@@ -559,18 +559,13 @@ public final class IconHud {
                 x -= 14;
             }
         }
-        // ⑤ 交易: 上の数字 = 今眺めているピグリンの数(と、このワールドで交易した回数)、
-        //   ゲージ = 交易品を落とすまでの残り時間(眺めている中で一番早いもの)
+        // ⑤ 交易: 進行状態と残り時間
         PiglinMonitor pm = PiglinMonitor.INSTANCE;
+        PiglinMonitor.Progress barter = pm.progress;
         if (PracticeConfig.piglinDisplay && pm.snapshotWorld != null && pm.snapshotWorld == ServerView.world(mc)
-                && (pm.admiringNow > 0 || pm.bartersLastMinute > 0)) {
-            itemWithRing(mc, GOLD, x, y, pm.admiringNow > 0 ? 0xFFFFD030 : 0xFF808080);
-            number(m, tr, pm.admiringNow + (PracticeConfig.iconNumBarter ? " " + Lang.t("(%s回)", pm.bartersTotal) : ""), x, y, 0xFFE060);
-            int left = pm.soonestAdmireLeft;
-            if (left >= 0) {
-                gauge(m, x, y + 17, left / (double) dev.acedia.mcsrpractice.analysis.PiglinMonitor.ADMIRE_TICKS, 0xFFFFD030);
-            }
-            x -= SLOT + 4;
+                && (PracticeConfig.iconNumBarter && (barter.left > 0 || barter.recent) || PracticeConfig.piglinAdmireLine && barter.left > 0)) {
+            x -= barterIcon(m, mc, tr, PracticeConfig.iconNumBarter ? barter.done + "/" + barter.goal : null,
+                    PracticeConfig.piglinAdmireLine ? barter.left : -1, barter.longest, barter.left > 0, x, y);
         }
         return x;
     }
@@ -706,6 +701,30 @@ public final class IconHud {
             used = Math.max(used, (w + 16) / 2 + 4 + 2);
         }
         return used;
+    }
+
+    /**
+     * 交易のアイコン(設定画面の見本からも使う)。縁 = 交易中は黄・止まっていれば灰。
+     * 上 = 交易した回数/合計(progress。null なら出さない)、下 = 全部終わるまでの残り時間のバーと秒数(left が 0 なら出さない。-1 = 残り時間の表示が OFF)。次のアイコンまでの幅を返す
+     */
+    public static int barterIcon(MatrixStack m, MinecraftClient mc, TextRenderer tr, String progress, int left, int longest, boolean active, int x, int y) {
+        if (left >= 0) {
+            y -= 5; // アイコンの下に、バーと秒数の両方が入るように
+        }
+        itemWithRing(mc, GOLD, x, y, active ? 0xFFFFD030 : 0xFF808080);
+        double w = 0.0D;
+        if (progress != null) {
+            number(m, tr, progress, x, y, 0xFFE060);
+            w = tr.getWidth(progress) * 0.75D;
+        }
+        if (left > 0) {
+            String time = String.format(Locale.ROOT, "%.1fs", left / 20.0D);
+            gauge(m, x, y + 17, left / (double) Math.max(1, longest), 0xFFFFD030);
+            number(m, tr, time, x, y + 27, 0xFFFFFF);
+            w = Math.max(w, tr.getWidth(time) * 0.75D);
+        }
+        // はみ出す分だけ次のアイコンを左にずらす
+        return Math.max(SLOT + 4, ((int) Math.ceil(w) + 16) / 2 + 4 + 2);
     }
 
     /** 16 × 16 の枠いっぱいのひし形の縁(1px)。上下の角は 2px 幅 */

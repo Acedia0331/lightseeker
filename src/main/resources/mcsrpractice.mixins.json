@@ -40,6 +40,7 @@
     "CooldownAccessor",
     "CooldownEntryAccessor",
     "ClientCombatRestoreMixin",
+    "ItemEntityAccessor",
     "MemoryAccessor",
     "MinecraftClientMixin",
     "MinecraftServerMixin",

@@ -256,6 +256,12 @@ public final class SilverfishFinder {
         for(Spawner s:loaded)if(PracticeConfig.finderTargetEnabled(s.entityId.toString()))out.add(s);
         return out;
     }
+    /** 枠で囲むスポナー。「視界内のスポナーを表示する」と同じ 64 ブロック以内 */
+    public List<Spawner> boxedSpawners(Vec3d camera) {
+        List<Spawner> out=new ArrayList<>();
+        for(Spawner s:targetSpawners())if(withinIconRange(camera,s.pos))out.add(s);
+        return out;
+    }
     public List<Summary> profilerSummary(MinecraftClient mc) {
         return PracticeConfig.silverfishFinder&&PracticeConfig.finderOnPie?summarize(mc):Collections.emptyList();
     }

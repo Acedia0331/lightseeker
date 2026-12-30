@@ -79,7 +79,7 @@ final class Catalog {
                         .preview(MobAuraPreviews.invul())
                         .master(() -> PracticeConfig.mobInvulnerability, v -> PracticeConfig.mobInvulnerability = v)
                         .doc(SettingDocs.MOB_INVUL))
-                .add(new Card("piglin", "ピグリンと交易", "怒り状態と、交易品を落とすまでの時間を表示する", icon(Items.GOLD_INGOT))
+                .add(new Card("piglin", "ピグリンと交易", "怒り状態と、交易の進み具合を表示する", icon(Items.GOLD_INGOT))
                         .preview(MobAuraPreviews.card())
                         .master(() -> PracticeConfig.piglinDisplay, v -> PracticeConfig.piglinDisplay = v)
                         .doc(SettingDocs.PIGLIN)
@@ -87,10 +87,10 @@ final class Catalog {
                                         SettingDocs.PIGLIN_ANGRY_BOX).preview(MobAuraPreviews.chase()),
                                 Row.toggle("怒った理由の表示", () -> PracticeConfig.piglinAngryIcon, v -> PracticeConfig.piglinAngryIcon = v,
                                         SettingDocs.PIGLIN_ANGRY_ICON).preview(MobAuraPreviews.reasons()),
-                                Row.toggle("交易の進行状態の表示", () -> PracticeConfig.piglinAdmireLine, v -> PracticeConfig.piglinAdmireLine = v,
-                                        SettingDocs.PIGLIN_ADMIRE_LINE).preview(MobAuraPreviews.admire()),
-                                Row.toggle("交易した回数", () -> PracticeConfig.iconNumBarter, v -> PracticeConfig.iconNumBarter = v,
-                                        SettingDocs.NUM_BARTER).preview(MobAuraPreviews.count()))));
+                                Row.toggle("交易の進行状態の表示", () -> PracticeConfig.iconNumBarter, v -> PracticeConfig.iconNumBarter = v,
+                                        SettingDocs.NUM_BARTER).preview(MobAuraPreviews.progress()),
+                                Row.toggle("交易の残り時間の表示", () -> PracticeConfig.piglinAdmireLine, v -> PracticeConfig.piglinAdmireLine = v,
+                                        SettingDocs.PIGLIN_ADMIRE_LINE).preview(MobAuraPreviews.admire()))));
 
         gs.add(new Group("Spawner ESP", "スポナーの湧きとpreemptive navigation", icon(Items.SPAWNER))
                 .add(levelCard("spawner", "スポナーの稼働状態の表示", "スポナーの状態を表示する", Items.SPAWNER, "スポナー",
@@ -99,12 +99,12 @@ final class Catalog {
                         .preview(SpawnerPreviews.card())
                         .master(() -> PracticeConfig.silverfishFinder, v -> PracticeConfig.silverfishFinder = v)
                         .doc(SettingDocs.SILVERFISH)
-                        .rows(Row.toggle("視界内のスポナーを表示する", () -> PracticeConfig.finderOnPie, v -> PracticeConfig.finderOnPie = v, SettingDocs.FINDER_PIE).preview(SpawnerPreviews.visible()),
-                                Row.toggle("スポナーを壁越しに囲んで表示する", () -> PracticeConfig.silverfishBox, v -> PracticeConfig.silverfishBox = v, SettingDocs.SILVERFISH_BOX).preview(SpawnerPreviews.box()),
-                                Row.toggle("円グラフを閉じている間も表示する", () -> PracticeConfig.finderStrip, v -> PracticeConfig.finderStrip = v, SettingDocs.FINDER_STRIP).preview(SpawnerPreviews.strip()),
+                        .rows(Row.toggle("スポナーを枠で囲んで表示する", () -> PracticeConfig.silverfishBox, v -> PracticeConfig.silverfishBox = v, SettingDocs.SILVERFISH_BOX).preview(SpawnerPreviews.box()),
+                                Row.toggle("視界内のスポナーを表示する", () -> PracticeConfig.finderOnPie, v -> PracticeConfig.finderOnPie = v, SettingDocs.FINDER_PIE).preview(SpawnerPreviews.visible()),
                                 Row.toggle("視界内のチェストを表示する", () -> PracticeConfig.finderChests, v -> PracticeConfig.finderChests = v, SettingDocs.FINDER_CHESTS).preview(SpawnerPreviews.chests()),
+                                Row.toggle("円グラフを閉じている間もアイコンを表示する", () -> PracticeConfig.finderStrip, v -> PracticeConfig.finderStrip = v, SettingDocs.FINDER_STRIP).preview(SpawnerPreviews.strip()),
+                                Row.toggle("円グラフを開いている間は他の表示を隠す", () -> PracticeConfig.hideAuxOnPie, v -> PracticeConfig.hideAuxOnPie = v, SettingDocs.PIE_HIDE).independent().preview(SpawnerPreviews.hide()),
                                 // 軌道予測の「対象」と同じ、押して切り替えるチップ
-                                Row.toggle("円グラフを開いている間は補助表示を隠す", () -> PracticeConfig.hideAuxOnPie, v -> PracticeConfig.hideAuxOnPie = v, SettingDocs.PIE_HIDE).independent().preview(SpawnerPreviews.hide()),
                                 Row.subhead("対象", null),
                                 Row.chips(finderChips(), "対象", null)))
                 .add(PrenavUi.card()));

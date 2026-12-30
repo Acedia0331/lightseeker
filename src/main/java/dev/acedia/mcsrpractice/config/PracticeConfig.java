@@ -154,15 +154,15 @@ public final class PracticeConfig {
     public static DisplayLevel breakMode = DisplayLevel.ICON;
     /** 近くのスポナーの状態 */
     public static DisplayLevel spawnerMode = DisplayLevel.ICON;
-    /** ピグリンに直接付ける表示(敵対の枠と原因のアイコン、眺めている残り時間の線) */
+    /** ピグリンに直接付ける表示(敵対の枠と原因のアイコン)と、交易の表示 */
     public static boolean piglinDisplay = true;
-    /** ピグリンの表示の中身: 怒っているときの枠 / 怒っている理由のアイコン / 交易の進行状態の表示 */
+    /** ピグリンの表示の中身: 怒っているときの枠 / 怒っている理由のアイコン / 交易の残り時間(交易の進行状態は iconNumBarter) */
     public static boolean piglinAngryBox = true;
     public static boolean piglinAngryIcon = true;
     public static boolean piglinAdmireLine = true;
     /** スポナー探知(preemptive navigation の練習): スポナーを含むサブチャンクが視界に入るか */
     public static boolean silverfishFinder = true;
-    /** 見つけたスポナーを壁越しに枠で囲む */
+    /** 64ブロック以内のスポナーを壁越しに枠で囲む */
     public static boolean silverfishBox = false;
     /** 探す種類 */
     public static boolean finderSilverfish = true;

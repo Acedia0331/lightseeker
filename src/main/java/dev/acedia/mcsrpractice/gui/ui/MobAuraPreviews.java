@@ -1,6 +1,6 @@
 package dev.acedia.mcsrpractice.gui.ui;
 
-import dev.acedia.mcsrpractice.Lang;
+import dev.acedia.mcsrpractice.analysis.PiglinMonitor;
 import static dev.acedia.mcsrpractice.gui.ui.MobModels.*;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.flat;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.ease;
@@ -271,15 +271,23 @@ final class MobAuraPreviews {
         }
     }
 
-    // ------------------------------------------------------------ ⑤ 交易の進行状態の表示
+    // ------------------------------------------------------------ ⑤ 交易の残り時間の表示
 
     static Preview admire() {
         return (dh, m, x, y, w) -> {
-            long t = at(6800L); // 交易品を拾うまでが 0.5 秒ほど延びた分
+            long hold = holdAt(116, 8), give = hold + ADMIRE_MS;
+            long t = at(give + 3400L);
             try (PreviewScene s = new PreviewScene(w)) {
                 int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.NETHER);
                 ground(s, m, NETHERRACK, COLS, H);
-                admireScene(s, m, t, true, false, QUARTZ, true, 116, 8); // ピグリンは金の 0.5 ブロック先まで来る
+                admireScene(s, m, t, false, QUARTZ, true, 116, 8); // ピグリンは金の 0.5 ブロック先まで来る
+                RenderSystem.pushMatrix();
+                try {
+                    int left = t >= hold && t < give ? (int) ((give - t) / 50) : 0;
+                    hud(m, 8, 10, 1.0F, null, left, left > 0, false);
+                } finally {
+                    RenderSystem.popMatrix();
+                }
                 return height;
             }
         };
@@ -287,6 +295,20 @@ final class MobAuraPreviews {
 
     /** 拾うときに手元へ吸い込まれる時間(ItemPickupParticle は 3 tick。見やすいよう少し長く) */
     static final long PICKUP_MS = 220;
+    /** 金を拾ってから交易品を投げるまで(120 tick) */
+    static final long ADMIRE_MS = 6000;
+
+    /** admireScene で、ピグリンが金を手に持つ時刻 */
+    static long holdAt(float start, float closer) {
+        float target = admireTarget(start, closer);
+        return 500 + (target < start ? Math.round((start - target) / 16.0 / PIGLIN_WALK * 1000) : 500) + PICKUP_MS;
+    }
+
+    /** 金を拾う位置。近くに落ちたら歩かずにその場で拾う(拾える範囲は当たり判定の周り 1 ブロック) */
+    private static float admireTarget(float start, float closer) {
+        float stop = (float) (36 + 4 + dropDown(40)[0] * 16) + 6 - closer;
+        return start - stop < 16 ? start : Math.min(start, stop);
+    }
 
     /** 落ちているアイテムが手元へ吸い込まれる(p は 0〜1。小さくなりながら) */
     static void suck(MatrixStack m, ItemStack stack, float x0, float y0, float x1, float y1, double p) {
@@ -295,12 +317,12 @@ final class MobAuraPreviews {
     }
 
     /**
-     * 0〜250: 金を落とす(前へ飛ぶ)。ピグリンが歩いてきて(500〜1000)拾う(手元へ吸い込まれる)。眺める(線が縮む)。
+     * 0〜250: 金を落とす(前へ飛ぶ)。ピグリンが歩いてきて(500〜1000)拾う(手元へ吸い込まれる)。眺める。
      * give: 交易品を投げてくる → 地面に落ちる → プレイヤーの手元へ吸い込まれる。
      * discard なら 0.5 秒待ってから、プレイヤーが 45 度左(画面の奥)を向いて投げ、奥で下に落ちて消える
      */
     /** closer = ピグリンが金を拾いに来るとき、金のいつもの位置(金の 6px 右)よりさらに何 px プレイヤー側まで来るか */
-    static void admireScene(PreviewScene s, MatrixStack m, long t, boolean line, boolean angry, ItemStack barter, boolean discard, float start,
+    static void admireScene(PreviewScene s, MatrixStack m, long t, boolean angry, ItemStack barter, boolean discard, float start,
                                     float closer) {
         // 金を落とす距離はゲームの 0.9 倍(約 3.0 ブロック)。ピグリンとの距離が少し近い
         float px0 = 36;
@@ -309,14 +331,11 @@ final class MobAuraPreviews {
         float goldX = (float) (px0 + 4 + g[0] * 16);
         float goldY = (float) (FEET - g[1] * 16 - ITEM / 2 + 2);
         float landedX = (float) (px0 + 4 + dropDown(40)[0] * 16);
-        // 近くに落ちたら歩かずにその場で拾う(拾える範囲は当たり判定の周り 1 ブロック)
-        float stop = landedX + 6 - closer;
-        float target = start - stop < 16 ? start : Math.min(start, stop);
-        long walkMs = target < start ? Math.round((start - target) / 16.0 / PIGLIN_WALK * 1000) : 500;
-        long reach = 500 + walkMs, hold = reach + PICKUP_MS;
+        float target = admireTarget(start, closer);
+        long hold = holdAt(start, closer), reach = hold - PICKUP_MS;
         float gx = t < 500 ? start : lerp(ease(span(t, 500, reach)), start, target);
         // 交易品が地面に落ちてから 0.3 秒待って拾う
-        long give = 3400, lands = give + GIVE_LAND_TICK * 50L, pick = lands + 300, held = pick + PICKUP_MS * 2 / 3, toss = held + 500;
+        long give = hold + ADMIRE_MS, lands = give + GIVE_LAND_TICK * 50L, pick = lands + 300, held = pick + PICKUP_MS * 2 / 3, toss = held + 500;
         boolean turned = discard && t >= toss - 150 && t < toss + 400;
         Pose pp = pose().gold(true).still().right(t < 250 ? swing(span(t, 0, 250)) : turned && t >= toss ? swing(span(t, toss, toss + 250)) : 0).left(0);
         if (turned) {
@@ -335,12 +354,6 @@ final class MobAuraPreviews {
             item(m, GOLD, goldX, goldY, ITEM);
         } else if (t < hold) {
             suck(m, GOLD, landedX, FEET - ITEM / 2 + 2, gx - 4, FEET - 14, span(t, reach, hold));
-        }
-        if (admiring && line) {
-            double left = 1 - span(t, hold, give);
-            float half = (float) (0.45 * left * 16);
-            float ly = FEET - (float) ((1.95 + 0.25) * 16);
-            fill(m, gx - half, ly - 1, gx + half, ly + 1, ADMIRE);
         }
         // 交易品: プレイヤーの方へ飛んで地面に落ち、少しあとで手元へ吸い込まれる
         // 落ちた後も拾うまで地面で少し滑る(プレイヤーが落とした金と同じ摩擦)
@@ -364,10 +377,10 @@ final class MobAuraPreviews {
 
     // ------------------------------------------------------------ ② ピグリンと交易(カード全体)
 
-    /** 怒って追ってくる(オレンジに光る・理由のアイコン)→ 金を落とす → 眺める(線)→ 交易品 → 回数が増える */
+    /** 怒って追ってくる(オレンジに光る・理由のアイコン)→ 金を落とす → 眺める(残り時間が減る)→ 交易品と同時に回数が増える */
     static Preview card() {
         return (dh, m, x, y, w) -> {
-            long t = at(7000L);
+            long t = at(1400 + holdAt(94, 0) + ADMIRE_MS + 2200);
             try (PreviewScene s = new PreviewScene(w)) {
                 int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.NETHER);
                 ground(s, m, NETHERRACK, COLS, H);
@@ -391,26 +404,25 @@ final class MobAuraPreviews {
             glowing(ANGRY, () -> biped(m, Who.PIGLIN, gx, FEET, false, pose().walk(sec * RUN_SPEED / 1.6).swordUp(t / 50.0).holdRight(GOLD_SWORD)));
             item(m, CHEST, gx, FEET - (float) ((1.95 + 0.55) * 16) + 2, ICON);
         } else {
-            admireScene(s, m, t - 1400, true, true, PEARL, false, 94, 0);
+            admireScene(s, m, t - 1400, true, PEARL, false, 94, 0);
         }
-        // ホットバーの左の交易のアイコン(左上に小さく)。交易品が落ちたら回数が増える
-        boolean after = t >= 1400 + 3400 + GIVE_LAND_TICK * 50L + 300; // 交易品を拾ったら(落ちてから 0.3 秒)
-        boolean admiring = t >= 1400 + 1000 && t < 1400 + 3400;
+        // ホットバーの左の交易のアイコン(左上に小さく)。金を拾うと合計が、交易品を投げると回数が増える
+        long hold = 1400 + holdAt(94, 0), give = hold + ADMIRE_MS;
         RenderSystem.pushMatrix();
         try {
-            hudCorner(m, admiring ? 1 : 0, after ? 3 : 2, admiring ? 1 - span(t, 2400, 4800) : Double.NaN);
+            hudCorner(m, (t >= give ? 3 : 2) + "/" + (t >= hold ? 3 : 2), t >= hold && t < give ? (int) ((give - t) / 50) : 0);
         } finally {
             RenderSystem.popMatrix();
         }
     }
 
     /** シーンの左上(シーンの座標)に HUD の交易アイコンを描く */
-    static void hudCorner(MatrixStack m, int admiringNow, int total, double gauge) {
-        hud(m, 6, 10, 0.6F, admiringNow, total, gauge, false);
+    static void hudCorner(MatrixStack m, String progress, int left) {
+        hud(m, 6, 10, 0.6F, progress, left, left > 0, false);
     }
 
     /** シーンの (x, y) に HUD の交易アイコンを描く。k = シーンの 1 単位あたりの大きさ。hotbar ならホットバーの左端も */
-    static void hud(MatrixStack m, float x, float y, float k, int admiringNow, int total, double gauge, boolean hotbar) {
+    static void hud(MatrixStack m, float x, float y, float k, String progress, int left, boolean active, boolean hotbar) {
         net.minecraft.util.math.Matrix4f mat = m.peek().getModel();
         net.minecraft.client.util.math.Vector4f p = new net.minecraft.client.util.math.Vector4f(x, y, 0, 1);
         p.transform(mat);
@@ -420,8 +432,7 @@ final class MobAuraPreviews {
         RenderSystem.translatef(p.getX(), p.getY(), 500);
         RenderSystem.scalef(sc, sc, 1);
         MatrixStack ms = new MatrixStack();
-        PreviewScene.hudItem(ms, GOLD, 0, 0, admiringNow > 0 ? 0xFFFFD030 : 0xFF808080,
-                Lang.t("%s (%s回)", admiringNow, total), 0xFFE060, gauge, 0xFFFFD030);
+        IconHud.barterIcon(ms, mc(), mc().textRenderer, progress, left, PiglinMonitor.BARTER_TICKS, active, 0, 0);
         if (hotbar) {
             mc().getTextureManager().bindTexture(WIDGETS);
             RenderSystem.color4f(1, 1, 1, 1);
@@ -430,19 +441,18 @@ final class MobAuraPreviews {
         flat();
     }
 
-    // ------------------------------------------------------------ ⑥ 交易した回数
+    // ------------------------------------------------------------ ⑥ 交易の進行状態の表示
 
-    /** 実際の HUD(IconHud のアイコン・数字・ゲージ)を大きく。ほかの見本と同じ 8×6 のネザーの場面に置く */
-    static Preview count() {
+    /** 64個の金を8体で交易しているときの、実際の HUD(IconHud)を大きく。ほかの見本と同じ 8×6 のネザーの場面に置く */
+    static Preview progress() {
         return (dh, m, x, y, w) -> {
-            long t = at(3000L);
-            boolean after = t >= 1500L;
+            int done = (int) (at(9000L) / 1000) * 8;
             try (PreviewScene s = new PreviewScene(w)) {
                 int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.NETHER);
                 ground(s, m, NETHERRACK, COLS, H);
                 RenderSystem.pushMatrix();
                 try {
-                    hud(m, 12, 34, 1.25F, after ? 0 : 1, after ? 3 : 2, after ? Double.NaN : 1 - (t / 1500.0), true);
+                    hud(m, 12, 34, 1.25F, done + "/64", -1, done < 64, true);
                 } finally {
                     RenderSystem.popMatrix();
                 }

@@ -35,7 +35,7 @@ public final class StateRenderer {
                 ? BoatEye.recentEyes() : java.util.Collections.<BoatEye.Target>emptyList();
         BoatEye.Target answer = null;
         List<dev.acedia.mcsrpractice.analysis.SilverfishFinder.Spawner> silverfish = PracticeConfig.silverfishFinder && PracticeConfig.silverfishBox
-                ? dev.acedia.mcsrpractice.analysis.SilverfishFinder.INSTANCE.targetSpawners()
+                ? dev.acedia.mcsrpractice.analysis.SilverfishFinder.INSTANCE.boxedSpawners(mc.gameRenderer.getCamera().getPos())
                 : java.util.Collections.<dev.acedia.mcsrpractice.analysis.SilverfishFinder.Spawner>emptyList();
         if (ghosts.isEmpty() && eyes.isEmpty() && answer == null && silverfish.isEmpty()) {
             return;

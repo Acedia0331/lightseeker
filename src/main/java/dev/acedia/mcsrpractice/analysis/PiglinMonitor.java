@@ -1,22 +1,29 @@
 package dev.acedia.mcsrpractice.analysis;
 
 import dev.acedia.mcsrpractice.mixin.BrainAccessor;
+import dev.acedia.mcsrpractice.mixin.ItemEntityAccessor;
 import dev.acedia.mcsrpractice.mixin.MemoryAccessor;
 import dev.acedia.mcsrpractice.record.RunRecorder;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.brain.Brain;
 import net.minecraft.entity.ai.brain.Memory;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.mob.PiglinEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.world.GameRules;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +45,8 @@ import java.util.UUID;
 public final class PiglinMonitor {
     public static final PiglinMonitor INSTANCE = new PiglinMonitor();
     public static final int ADMIRE_TICKS = 120;
+    /** 金を拾ってから、交易して次の金を拾うまで */
+    public static final int BARTER_TICKS = 120;
 
     public enum Cause {
         CHEST("チェスト等を開けた"),
@@ -54,8 +63,6 @@ public final class PiglinMonitor {
     }
 
     public static final class Info {
-        /** 金を眺めている残り tick。眺めていなければ -1 */
-        public int admireLeft = -1;
         /** プレイヤーに敵対しているか */
         public boolean angry;
         /** 金を渡しても気がそれない(プレイヤーに殴られて ADMIRING_DISABLED を覚えている。バニラは 400 tick) */
@@ -66,20 +73,37 @@ public final class PiglinMonitor {
     /** クライアントのエンティティ id → 状態 */
     public volatile Map<Integer, Info> snapshot = Collections.emptyMap();
     public volatile ServerWorld snapshotWorld;
-    /** 今眺めている数 */
-    public volatile int admiringNow;
-    /** 直近60秒の交易回数 */
-    public volatile int bartersLastMinute;
-    /** このワールド(セーブデータ)での交易回数の合計(ディメンションを移っても数え直さない) */
-    public volatile int bartersTotal;
-    /** 眺めている中で、交易品を落とすまでの残りが一番短いもの(tick。-1 = 誰も眺めていない) */
-    public volatile int soonestAdmireLeft = -1;
+    /** 交易の進み具合。同じ tick に読んだ値をまとめて渡す */
+    public static final class Progress {
+        /** このワールド(セーブデータ)で交易した回数(ディメンションを移っても数え直さない) */
+        public final int done;
+        /** 今ある金インゴット(移動せずに拾えるものと交易中のもの)を交易し終えたときの回数 */
+        public final int goal;
+        /** 全部交易し終えるまでの tick(0 = 交易していない) */
+        public final int left;
+        /** left がこの交易の中で一番長かったときの値(バーの長さの元) */
+        public final int longest;
+        /** 直近60秒に交易したか */
+        public final boolean recent;
+
+        Progress(int done, int goal, int left, int longest, boolean recent) {
+            this.done = done;
+            this.goal = goal;
+            this.left = left;
+            this.longest = longest;
+            this.recent = recent;
+        }
+    }
+
+    public volatile Progress progress = new Progress(0, 0, 0, 0, false);
 
     // サーバースレッドだけで触る
     private Cause pendingCause;
     /** 怒った理由。エンティティ id ではなく UUID で覚える(読み込み直し・クイックロードで id が変わっても残る) */
     private final Map<UUID, Cause> causes = new HashMap<>();
     private final Deque<Long> barterTimes = new ArrayDeque<>();
+    private int bartersTotal;
+    private int longest;
     private int cooldown;
     private ServerWorld lastWorld;
     private Object lastServer;
@@ -148,37 +172,29 @@ public final class PiglinMonitor {
         if (world.getServer() != lastServer) {
             lastServer = world.getServer();
             bartersTotal = 0;
+            longest = 0;
             causes.clear(); // 理由はディメンションを移っても残し、別のワールドに入ったら消す
         }
         if (world != lastWorld) {
             lastWorld = world;
             barterTimes.clear();
+            longest = 0;
         }
         long now = world.getTime();
         while (!barterTimes.isEmpty() && now - barterTimes.peekFirst() > 1200L) {
             barterTimes.removeFirst();
         }
-        bartersLastMinute = barterTimes.size();
         if (--cooldown > 0) {
             return;
         }
         cooldown = 2;
         Map<Integer, Info> map = new HashMap<>();
-        int admiring = 0;
-        int soonest = -1;
         UUID me = player.getUuid();
-        for (PiglinEntity p : world.getEntities(EntityType.PIGLIN, player.getBoundingBox().expand(32.0D), e -> e.isAlive())) {
+        List<PiglinEntity> piglins = world.getEntities(EntityType.PIGLIN, player.getBoundingBox().expand(32.0D), e -> e.isAlive());
+        for (PiglinEntity p : piglins) {
             Info in = new Info();
             Brain<?> brain = p.getBrain();
             try {
-                Optional<? extends Memory<?>> admire = ((BrainAccessor) brain).mcsrpractice$getMemories()
-                        .get(MemoryModuleType.ADMIRING_ITEM);
-                if (admire != null && admire.isPresent()) {
-                    long left = ((MemoryAccessor) admire.get()).mcsrpractice$getExpiry();
-                    in.admireLeft = left > Integer.MAX_VALUE ? ADMIRE_TICKS : (int) left;
-                    admiring++;
-                    soonest = soonest < 0 ? in.admireLeft : Math.min(soonest, in.admireLeft);
-                }
                 Optional<UUID> angryAt = brain.getOptionalMemory(MemoryModuleType.ANGRY_AT);
                 Optional<LivingEntity> target = brain.getOptionalMemory(MemoryModuleType.ATTACK_TARGET);
                 in.goldBlocked = brain.hasMemoryModule(MemoryModuleType.ADMIRING_DISABLED);
@@ -194,13 +210,52 @@ public final class PiglinMonitor {
             } catch (RuntimeException ignored) {
                 // 記憶の中身が想定と違う場合は、その個体を飛ばす
             }
-            if (in.admireLeft >= 0 || in.angry) {
+            if (in.angry) {
                 map.put(p.getEntityId(), in);
             }
         }
         snapshot = map;
         snapshotWorld = world;
-        admiringNow = admiring;
-        soonestAdmireLeft = soonest;
+        progress = readProgress(world, piglins);
+    }
+
+    /** 大人のピグリンが交易中の金インゴットと、移動せずに拾える金インゴット(バニラの拾う範囲 = 当たり判定の横 1 ブロック)を数える */
+    private Progress readProgress(ServerWorld world, List<PiglinEntity> piglins) {
+        boolean pickup = world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING);
+        int[] free = new int[piglins.size()];
+        int goal = bartersTotal;
+        Map<ItemEntity, BitSet> reach = new LinkedHashMap<>();
+        for (int i = 0; i < free.length; i++) {
+            PiglinEntity p = piglins.get(i);
+            if (!p.isAdult()) {
+                continue; // 子供は金を受け取っても交易しない
+            }
+            Brain<?> brain = p.getBrain();
+            if (p.getOffHandStack().getItem() == Items.GOLD_INGOT) {
+                goal++;
+                Optional<? extends Memory<?>> admire = ((BrainAccessor) brain).mcsrpractice$getMemories().get(MemoryModuleType.ADMIRING_ITEM);
+                free[i] = admire != null && admire.isPresent()
+                        ? (int) Math.min(ADMIRE_TICKS, ((MemoryAccessor) admire.get()).mcsrpractice$getExpiry()) : 1;
+            }
+            if (!pickup || !p.canPickUpLoot()
+                    || brain.hasMemoryModule(MemoryModuleType.ADMIRING_DISABLED) && brain.hasMemoryModule(MemoryModuleType.ATTACK_TARGET)) {
+                continue;
+            }
+            for (ItemEntity item : world.getNonSpectatingEntities(ItemEntity.class, p.getBoundingBox().expand(1.0D, 0.0D, 1.0D))) {
+                if (item.isAlive() && item.getStack().getItem() == Items.GOLD_INGOT
+                        && ((ItemEntityAccessor) item).mcsrpractice$getPickupDelay() != Short.MAX_VALUE) {
+                    reach.computeIfAbsent(item, k -> new BitSet()).set(i);
+                }
+            }
+        }
+        List<BarterPlan.Pile> piles = new ArrayList<>();
+        for (Map.Entry<ItemEntity, BitSet> en : reach.entrySet()) {
+            int count = en.getKey().getStack().getCount();
+            goal += count;
+            piles.add(new BarterPlan.Pile(count, ((ItemEntityAccessor) en.getKey()).mcsrpractice$getPickupDelay(), en.getValue()));
+        }
+        int left = BarterPlan.ticks(free, piles, BARTER_TICKS);
+        longest = left == 0 ? 0 : Math.max(longest, left);
+        return new Progress(bartersTotal, goal, left, longest, !barterTimes.isEmpty());
     }
 }
