@@ -541,8 +541,7 @@ public final class IconHud {
         SpawnerMonitor.Snapshot sp = SpawnerMonitor.INSTANCE.current;
         if (PracticeConfig.spawnerMode == DisplayLevel.ICON && sp != null && sp.world == ServerView.world(mc)
                 && System.currentTimeMillis() - sp.ms < 1500L) {
-            int ring = !sp.playerInRange ? 0xFF808080 : sp.nearby >= sp.maxNearby ? 0xFFFF4040 : 0xFF40E060;
-            itemWithRing(mc, SPAWNER, x, y, ring);
+            itemWithRing(mc, SPAWNER, x, y, sp.color());
             number(m, tr, String.format(Locale.ROOT, "%.1f", sp.spawnDelay / 20.0D), x, y, 0xFFFFFF);
             gauge(m, x, y + 17, sp.maxNearby <= 0 ? 0 : sp.nearby / (double) sp.maxNearby, 0xFFFF8040);
             x -= SLOT + 4;

@@ -659,7 +659,14 @@ final class SpawnerPreviews {
         // HUD(左上): 実際のアイコン・数字・ゲージ
         double sec = t < 2000L ? 3.2 - 3.2 * t / 2000.0 : 21.5 - (Math.min(t, 3400L) - 2000L) / 1000.0;
         int ring = far ? 0xFF808080 : 0xFF40E060;
-        hud(m, ring, String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, sec)), t >= 2000L ? 2 / 6.0 : 0);
+        String left = String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, sec));
+        // スポナーの上の秒数
+        m.push();
+        m.translate(bx + 8 - mc().textRenderer.getWidth(left + "s") / 4F, by - 7, 400);
+        m.scale(0.5F, 0.5F, 1);
+        mc().textRenderer.draw(m, left + "s", 0, 0, ring);
+        m.pop();
+        hud(m, ring, left, t >= 2000L ? 2 / 6.0 : 0);
     }
 
     /** 湧いたときの粒子: スポナー = 煙と炎 20 個(ワールドイベント 2004)、mob = POOF 20 個(playSpawnEffects) */

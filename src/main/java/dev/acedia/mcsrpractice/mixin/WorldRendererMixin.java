@@ -22,6 +22,7 @@ public abstract class WorldRendererMixin {
         dev.acedia.mcsrpractice.state.StateRenderer.render();
         dev.acedia.mcsrpractice.record.RouteRenderer.render();
         dev.acedia.mcsrpractice.analysis.PiglinRenderer.render();
+        dev.acedia.mcsrpractice.analysis.SpawnerRenderer.render();
     }
 
     /** スポナー探知: ゲームがこのフレームで使う視錐台(サブチャンクの描画判定に使うもの)を覚える */

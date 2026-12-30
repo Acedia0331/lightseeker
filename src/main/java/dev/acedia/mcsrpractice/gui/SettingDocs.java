@@ -125,6 +125,7 @@ public final class SettingDocs {
             + "{icon:spawner_green}動いている\n"
             + "{icon:spawner_red}周りが満杯で湧かない\n"
             + "{icon:spawner_gray}遠すぎて止まっている\n\n"
+            + "ブレイズスポナーの上には、湧ける場所の割合も表示します。\n"
             + "シングルプレイのみ対応。";
     public static final String BARTER = "交易の進み具合を表示します。\n\n"
             + "上の数字  金を眺めているピグリンの数\n"

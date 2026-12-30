@@ -1,5 +1,6 @@
 package dev.acedia.mcsrpractice.analysis;
 
+import dev.acedia.mcsrpractice.config.PracticeConfig;
 import dev.acedia.mcsrpractice.mixin.MobSpawnerLogicAccessor;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.MobSpawnerBlockEntity;
@@ -42,8 +43,15 @@ public final class SpawnerMonitor {
         public int requiredRange;
         public boolean playerInRange;
         public double distance;
+        /** 今ブレイズが湧ける場所の割合(0〜1)。ブレイズ以外は NaN */
+        public double open = Double.NaN;
         public ServerWorld world;
         public final long ms = System.currentTimeMillis();
+
+        /** 緑 = 動いている / 赤 = 周りが満杯で湧かない / 灰 = 遠すぎて止まっている */
+        public int color() {
+            return !playerInRange ? 0xFF808080 : nearby >= maxNearby ? 0xFFFF4040 : 0xFF40E060;
+        }
     }
 
     public volatile Snapshot current;
@@ -109,6 +117,10 @@ public final class SpawnerMonitor {
                 Box box = new Box(s.pos.getX(), s.pos.getY(), s.pos.getZ(),
                         s.pos.getX() + 1, s.pos.getY() + 1, s.pos.getZ() + 1).expand(r);
                 s.nearby = world.getEntities(type.get(), box, e -> !e.isSpectator()).size();
+                if (type.get() == EntityType.BLAZE && r == SpawnSpace.RANGE
+                        && PracticeConfig.spawnerMode == PracticeConfig.DisplayLevel.ICON) {
+                    s.open = SpawnSpace.measure(world, s.pos);
+                }
             }
         }
         current = s;
