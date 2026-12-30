@@ -294,6 +294,8 @@ public final class SettingDocs {
     public static final String SEED_NEXT_KEY = "今のワールドを出て、同じ条件の次のシードで遊びます。\n"
             + "リセットの代わりに使えます。\n"
             + "シードを探している間に押すと、進み具合を表示します。";
+    public static final String SEED_WORLDS = "シードの確認で同時に生成するワールドの数を変更します。\n"
+            + "増やすと探索は速くなりますが、ゲームが重くなります。";
     public static final String SEED_THREADS = "探索に使うCPUスレッド数を変更します。\n"
             + "増やすと探索は速くなりますが、ゲームが重くなります。";
 }

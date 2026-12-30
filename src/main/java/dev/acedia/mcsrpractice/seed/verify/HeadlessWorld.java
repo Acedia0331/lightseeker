@@ -65,6 +65,9 @@ public final class HeadlessWorld extends MinecraftServer {
                         auth.createProfileRepository(), dir.resolve("usercache.json").toFile()),
                 i -> PROGRESS);
         probeResources = resources.getResourceManager();
+        // ワールド(createWorlds)を作る前に、生成に使うスレッドを専用のものにする
+        java.util.concurrent.Executor own = VerificationEnvironment.own();
+        if (own != null) ((dev.acedia.mcsrpractice.mixin.SeedServerExecutorAccessor) (MinecraftServer) this).seedpicker$setWorkerExecutor(own);
         setPlayerManager(new PlayerManager(this, tracker, session.method_27427(), 0) {});
         getPlayerManager().setViewDistance(2);
     }
@@ -106,6 +109,7 @@ public final class HeadlessWorld extends MinecraftServer {
     }
 
     private static HeadlessWorld open(Path dir, String name, SeedValues seeds, boolean split, JsonObject assist, boolean structureAudit) throws Exception {
+        SharedGeneration.prepare();
         VerificationEnvironment.resetProviders();
         GenerationEvidence.enable(seeds.overworld);
         Files.createDirectories(dir);

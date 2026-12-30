@@ -23,12 +23,29 @@ public final class VerificationEnvironment {
                         return t;
                     });
 
-    public static Executor executor() {
-        return WORKER;
+    private static final ThreadLocal<Executor> OWN = new ThreadLocal<>();
+
+    /** このスレッドがこれから開く裏のワールドで使う、生成用のスレッド(null = 決めない) */
+    public static void use(Executor executor) {
+        if (executor == null) OWN.remove();
+        else OWN.set(executor);
     }
 
-    public static synchronized void resetProviders() {
-        BlockStateProvider[] providers = {
+    /** このスレッドで use に渡したもの(null = 決めていない) */
+    static Executor own() {
+        return OWN.get();
+    }
+
+    public static Executor executor() {
+        Executor own = OWN.get();
+        return own != null ? own : WORKER;
+    }
+
+    /** 開発用の比較で、並びを初期の状態に戻さないときだけ false */
+    static volatile boolean reset = true;
+
+    static BlockStateProvider[] providers() {
+        return new BlockStateProvider[] {
             DefaultBiomeFeatures.TAIGA_GRASS_CONFIG.stateProvider,
             DefaultBiomeFeatures.LUSH_GRASS_CONFIG.stateProvider,
             DefaultBiomeFeatures.DEFAULT_FLOWER_CONFIG.stateProvider,
@@ -37,7 +54,11 @@ public final class VerificationEnvironment {
             DefaultBiomeFeatures.CRIMSON_ROOTS_CONFIG.stateProvider,
             DefaultBiomeFeatures.WARPED_ROOTS_CONFIG.stateProvider
         };
-        for (BlockStateProvider p : providers)
+    }
+
+    public static synchronized void resetProviders() {
+        if (!reset) return;
+        for (BlockStateProvider p : providers())
             if (p instanceof WeightedBlockStateProvider) {
                 WeightedBlockStateProvider weighted = (WeightedBlockStateProvider) p;
                 JsonElement initial =

@@ -48,7 +48,7 @@ import java.util.Map;
  *   出る   … この流れで入ったワールドを出てタイトル画面に戻ったら、「シードを探す」のカードを開く
  *   先に探す … この流れで入ったワールドで遊んでいる間、次に遊ぶ条件(SeedPlayOptions.prepare 済み)のシードを、
  *            ワールドを作らずに分かる条件だけで 1 スレッド・低い優先度で探しておく。確かめ待ちが
- *            BACKLOG_PAUSE 個たまったら休む。裏のワールドでの確かめ(BackgroundVerifier)は、今まで通りワールドの外だけ
+ *            backlogPause 個たまったら休む。裏のワールドでの確かめ(BackgroundVerifier)は、今まで通りワールドの外だけ
  * 合わなかったワールドは、この流れで作ったもの(フォルダ名を覚えている・記録が FAIL)だけを消す。
  * </pre>
  */
@@ -329,13 +329,19 @@ public final class SeedPlay {
     }
 
     private static boolean short_(int[] n) {
-        return n[0] == 0 && n[1] < BACKLOG_PAUSE;
+        return n[0] == 0 && n[1] < backlogPause();
     }
 
     // ------------------------------------------------------------ 探す
 
     /** 確かめ待ちがこれだけたまったら探すのを休み、これより減ったら探しなおす(確かめる方に CPU を回す) */
-    private static final int BACKLOG_PAUSE = 8, BACKLOG_RESUME = 4;
+    private static int backlogPause() {
+        return Math.max(8, PracticeConfig.seedWorlds() * 2); // 同時に確かめる数の 2 回分
+    }
+
+    private static int backlogResume() {
+        return backlogPause() / 2;
+    }
 
     /**
      * 探す → 候補を裏のワールドで確かめる(BackgroundVerifier)→ 確かめ済みが揃ったらワールドを作る。
@@ -377,10 +383,10 @@ public final class SeedPlay {
                 if (s == prefetchEngine) return; // 遊んでいる間に先に探していたものが止まるのを待つ(止まったら設定のスレッド数で続きから)
                 // 同じ条件・同じ次元を探していればそのまま待つ。違うもの(ためておく探索など)なら止めてから始める
                 if (!(s.filter.fingerprint.equals(filter.fingerprint) && s.dimension == d)) p.stopSearch();
-                else { s.attachAttempt(attempt); if (backlog >= BACKLOG_PAUSE) p.stopSearch(); }
+                else { s.attachAttempt(attempt); if (backlog >= backlogPause()) p.stopSearch(); }
                 return;
             }
-            if (backlog >= BACKLOG_RESUME) return; // 確かめ待ちが減るまで待つ
+            if (backlog >= backlogResume()) return; // 確かめ待ちが減るまで待つ
             if (ownSearch && s != null && s.progress().has("error")) {
                 fail(Lang.t("探している途中で止まりました: %s", s.progress().get("error").getAsString()));
                 return;

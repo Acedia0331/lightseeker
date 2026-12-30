@@ -37,6 +37,10 @@ public final class FilterSet {
         String text = b.toString();
         if (text.contains("\"desert_pyramid\"") || text.contains("\"ruined_portal\""))
             b.addProperty("_tree_revision", 2);
+        // ネザーは近くにほかの廃要塞・ネザー要塞がないものに限るようになったので、前にためた候補を使わない
+        if (containsType(b, "goals_nether")) b.addProperty("_nether_clear_revision", 1);
+        // 移動する間の地形が悪いものを外すようになったので、前にためた候補を使わない
+        if (containsType(b, "goals_nether")) b.addProperty("_nether_terrain_revision", 1);
         return b;
     }
 

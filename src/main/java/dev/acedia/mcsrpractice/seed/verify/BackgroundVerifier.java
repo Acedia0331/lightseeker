@@ -9,19 +9,21 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 
 /**
  * 探す段階で、候補のシードを裏のワールドで確かめる。
  *
  * <p>探索(SearchEngine)は、構造物の位置・型・バイオームなど速く分かる条件で候補を見つけて、プールに「確かめ待ち」で入れる。
- * ここでは1つずつ、画面に出さないワールド(HeadlessWorld)をそのシードで作り、本物の生成器で必要な範囲だけ生成して、
+ * ここでは決めた数だけ同時に、画面に出さないワールド(HeadlessWorld)をそのシードで作り、本物の生成器で必要な範囲だけ生成して、
  * チェストの中身・構造物の形・溶岩・化石・スポーンの位置まで含めて全部の条件を確かめる。
  * 合えばプールで「確かめ済み」に、合わなければプールから消す。遊ぶのは確かめ済みだけ(ワールドを作ってからの作り直しはしない)。
  *
  * <ul>
- *   <li>スレッドは1本。このスレッドが裏のワールドのサーバースレッドになる
- *   <li>ゲームのワールドに入っている間は止まる(gate)。1.16.1 の生成は一部の状態をワールドの間で共有しているので、
- *       遊んでいるワールドの生成と同時に動かさない。新しくワールドを作るときは、確かめている途中のものが終わるまで待つ(awaitIdle)
+ *   <li>同時に作るワールドの数(worlds)だけスレッドがあり、それぞれが裏のワールドのサーバースレッドになる。
+ *       同時に作っても結果は変わらない(SharedGeneration)。地形などの生成は、専用のスレッド(GenerationThreads)で行う
+ *   <li>ゲームのワールドに入っている間は止まる(gate)。ゲームを重くしないため。
+ *       新しくワールドを作るときは、確かめている途中のものが終わるまで待つ(awaitIdle)
  *   <li>確かめたワールドは消す
  * </ul>
  */
@@ -32,10 +34,15 @@ public final class BackgroundVerifier {
     private static final Object LOCK = new Object();
     /** 試験・CLI 用に別の保存先を使うとき(null = ゲームの保存先) */
     private static volatile SeedPicker picker;
-    private static Thread thread;
+    /** 同時に作るワールドの数と、生成に使うスレッドの数(設定) */
+    public static volatile IntSupplier worlds = dev.acedia.mcsrpractice.config.PracticeConfig::seedWorlds;
+    public static volatile IntSupplier threads = dev.acedia.mcsrpractice.config.PracticeConfig::seedThreads;
+    /** 今あるスレッドの数。番号が worlds 以上のスレッドは休む */
+    private static int started;
     private static FilterSet filter;
     private static SeedDimension dimension;
-    private static boolean busy;
+    /** 確かめている途中のシード(ほかのスレッドが同じものを取らないように) */
+    private static final Set<Long> running = new HashSet<>();
     private static volatile long epoch;
     private static volatile dev.acedia.mcsrpractice.seed.search.SearchAttempt attempt;
     public static void attachAttempt(dev.acedia.mcsrpractice.seed.search.SearchAttempt a) { attempt = a; }
@@ -65,8 +72,9 @@ public final class BackgroundVerifier {
             }
             filter = f;
             dimension = d;
-            if (thread == null) {
-                thread = new Thread(BackgroundVerifier::loop, "mcsr-seed-verify");
+            for (int n = worlds.getAsInt(); started < n; started++) {
+                int number = started;
+                Thread thread = new Thread(() -> loop(number), "mcsr-seed-verify-" + number);
                 thread.setDaemon(true);
                 thread.setPriority(Thread.MIN_PRIORITY);
                 thread.start();
@@ -75,7 +83,7 @@ public final class BackgroundVerifier {
         }
     }
 
-    /** やめる(確かめている途中の1つは最後まで確かめる) */
+    /** やめる(確かめている途中のものは、次の区切りでやめて「確かめ待ち」に戻る) */
     public static void stop() {
         synchronized (LOCK) {
             epoch++;
@@ -85,11 +93,11 @@ public final class BackgroundVerifier {
         }
     }
 
-    /** 確かめている途中の1つが終わるまで待つ(新しいワールドを作る前に) */
+    /** 確かめている途中のものが全部終わるまで待つ(新しいワールドを作る前に) */
     public static void awaitIdle(long millis) {
         long until = System.currentTimeMillis() + millis;
         synchronized (LOCK) {
-            while (busy) {
+            while (!running.isEmpty()) {
                 long left = until - System.currentTimeMillis();
                 if (left <= 0) return;
                 try {
@@ -108,7 +116,7 @@ public final class BackgroundVerifier {
         synchronized (LOCK) {
             JsonObject j = new JsonObject();
             j.addProperty("active", filter != null);
-            j.addProperty("busy", busy);
+            j.addProperty("busy", !running.isEmpty());
             j.addProperty("checked", checked);
             j.addProperty("passed", passed);
             if (checked > 0) j.addProperty("seconds_each", totalNanos / 1e9 / checked);
@@ -119,12 +127,20 @@ public final class BackgroundVerifier {
 
     // ------------------------------------------------------------
 
-    private static void loop() {
-        // 前に起動したときに消しきれなかった裏のワールド
+    private static boolean cleaned;
+
+    /** 前に起動したときに消しきれなかった裏のワールドを、最初の1回だけ消す(ほかのスレッドは終わるまで待つ) */
+    private static synchronized void clean() {
+        if (cleaned) return;
+        cleaned = true;
         try {
             deleteTree(picker().directory.resolve("verify-worlds"));
         } catch (RuntimeException ignored) {
         }
+    }
+
+    private static void loop(int number) {
+        clean();
         while (true) {
             FilterSet f;
             SeedDimension d;
@@ -135,15 +151,15 @@ public final class BackgroundVerifier {
                 f = filter;
                 d = dimension;
             }
-            Long next = null;
-            if (f != null && gate.getAsBoolean()) {
+            List<Long> waiting = Collections.emptyList();
+            if (f != null && number < worlds.getAsInt() && gate.getAsBoolean()) {
                 try {
-                    next = nextUnverified(f, d);
+                    waiting = unverified(f, d);
                 } catch (Exception e) {
                     setError(e);
                 }
             }
-            if (next == null) {
+            if (waiting.isEmpty()) {
                 synchronized (LOCK) {
                     try {
                         LOCK.wait(500);
@@ -153,22 +169,42 @@ public final class BackgroundVerifier {
                 }
                 continue;
             }
-            seed = next;
             synchronized (LOCK) {
                 // 待っている間に止められた・ワールドに入ったなら、始めない
-                if (filter != f || !gate.getAsBoolean()) continue;
-                busy = true;
+                if (filter != f || dimension != d || !gate.getAsBoolean()) continue;
+                Long next = null;
+                for (Long s : waiting)
+                    if (!running.contains(s)) {
+                        next = s;
+                        break;
+                    }
+                if (next == null) { // 残りは全部、ほかのスレッドが確かめている
+                    try {
+                        LOCK.wait(100);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    continue;
+                }
+                seed = next;
+                running.add(seed);
                 requestEpoch = epoch;
                 requestAttempt = attempt;
             }
             long t0 = System.nanoTime();
-            boolean pass = false;
+            boolean pass = false, done = false;
+            GenerationThreads generation = GenerationThreads.acquire(threads.getAsInt());
             try {
+                // 選んだ直後に、ほかのスレッドが確かめ終えていることがある
+                if (!unverified(f, d).contains(seed)) throw new java.util.concurrent.CancellationException("already verified");
+                VerificationEnvironment.use(generation.executor);
                 VerificationCancel.begin(() -> epoch != requestEpoch);
                 pass = verify(f, d, seed, requestAttempt);
+                done = true;
             } catch (java.util.concurrent.CancellationException cancelled) {
                 // Keep the pending candidate; cancellation is not a failed seed.
             } catch (Throwable t) {
+                done = true;
                 setError(t);
                 // 確かめられなかったものは外す(同じシードで何度も止まらないように)
                 try {
@@ -177,10 +213,14 @@ public final class BackgroundVerifier {
                 }
             } finally {
                 VerificationCancel.end();
-                if (epoch == requestEpoch) picker().statistics.verified(f, d, pass, System.nanoTime()-t0);
+                VerificationEnvironment.use(null);
+                generation.release();
                 synchronized (LOCK) {
-                    busy = false;
-                    if (filter == f && epoch == requestEpoch) {
+                    // 見込み時間の計算に使うので、同時に確かめている分だけ割る
+                    if (done && epoch == requestEpoch)
+                        picker().statistics.verified(f, d, pass, (System.nanoTime() - t0) / running.size());
+                    running.remove(seed);
+                    if (done && filter == f && epoch == requestEpoch) {
                         checked++;
                         if (pass) passed++;
                         lastNanos = System.nanoTime() - t0;
@@ -193,10 +233,11 @@ public final class BackgroundVerifier {
     }
 
     /** プールの中で、まだ確かめていないシード(古いものから) */
-    private static Long nextUnverified(FilterSet f, SeedDimension d) throws IOException {
+    private static List<Long> unverified(FilterSet f, SeedDimension d) throws IOException {
+        List<Long> r = new ArrayList<>();
         for (JsonObject row : picker().pool(f, d).list())
-            if (!row.get("ready").getAsBoolean()) return row.get("seed").getAsLong();
-        return null;
+            if (!row.get("ready").getAsBoolean()) r.add(row.get("seed").getAsLong());
+        return r;
     }
 
     /** 1つ確かめてプールに書く。合えば true */

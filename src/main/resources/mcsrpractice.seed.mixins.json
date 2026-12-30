@@ -20,7 +20,13 @@
     "SeedWeightedProviderAccessor",
     "SeedSurfaceGeneratorAccessor",
     "SeedLayeredBiomeAccessor",
-    "SeedNoiseBiomeAccessor"
+    "SeedNoiseBiomeAccessor",
+    "SeedSharedSurfaceMixin",
+    "SeedSharedCarverMixin",
+    "SeedSharedStructureMixin",
+    "SeedSharedWeightedMixin",
+    "SeedSharedTickMixin",
+    "SeedServerExecutorAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -290,6 +290,19 @@ public final class PracticeConfig {
     /** 探して遊ぶで作るワールドの難易度 0=ピースフル 1=イージー 2=ノーマル 3=ハード(Atum の初期値に合わせてイージー) */
     public static int seedPlayDifficulty = 1;
     public static int seedPickerThreads = Math.max(1, Runtime.getRuntime().availableProcessors() / 2); // 半分
+    /** シードの確認で同時に作るワールドの数の上限と、選んだ数。実際の数は CPU スレッド数を超えない(seedWorlds) */
+    public static final int SEED_WORLDS_MAX = 8;
+    public static int seedPickerWorlds = 4;
+
+    /** 探索に使う CPU スレッド数 */
+    public static int seedThreads() {
+        return Math.max(1, Math.min(seedPickerThreads, Runtime.getRuntime().availableProcessors()));
+    }
+
+    /** シードの確認で同時に作るワールドの数 */
+    public static int seedWorlds() {
+        return Math.max(1, Math.min(Math.min(seedPickerWorlds, SEED_WORLDS_MAX), seedThreads()));
+    }
     public static int seedPickerLimit = 100000;
     /** 探すシードの並びの乱数種。0 なら初めて探すときに PC ごとの乱数にして保存する(SeedPicker.ensureRandomSeed) */
     public static long seedPickerRandomSeed = 0L;
@@ -316,6 +329,7 @@ public final class PracticeConfig {
         }
         seedPlayDifficulty = intProp(p, "seedpicker.difficulty", seedPlayDifficulty, 0, 3);
         seedPickerThreads = intProp(p, "seedpicker.threads", seedPickerThreads, 1, 64);
+        seedPickerWorlds = intProp(p, "seedpicker.worlds", seedPickerWorlds, 1, SEED_WORLDS_MAX);
         seedPickerLimit = intProp(p, "seedpicker.limit", seedPickerLimit, 1, Integer.MAX_VALUE);
         try { seedPickerRandomSeed = Long.parseLong(p.getProperty("seedpicker.randomSeed", "0").trim()); }
         catch (NumberFormatException e) { seedPickerRandomSeed = 0L; }
@@ -457,6 +471,7 @@ public final class PracticeConfig {
         Properties p = new Properties();
         p.setProperty("seedpicker.difficulty", String.valueOf(seedPlayDifficulty));
         p.setProperty("seedpicker.threads", String.valueOf(seedPickerThreads));
+        p.setProperty("seedpicker.worlds", String.valueOf(seedPickerWorlds));
         p.setProperty("seedpicker.limit", String.valueOf(seedPickerLimit));
         p.setProperty("seedpicker.randomSeed", String.valueOf(seedPickerRandomSeed));
         p.setProperty("trajectory.mode", trajectory ? "NORMAL" : "OFF");

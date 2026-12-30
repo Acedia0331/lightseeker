@@ -119,6 +119,9 @@ final class SeedPickerUi {
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
         rs.add(Row.slider("CPUスレッド数", () -> Math.min(PracticeConfig.seedPickerThreads, cores), v -> PracticeConfig.seedPickerThreads = v,
                 1, cores, 1, v -> v + " / " + cores, SettingDocs.SEED_THREADS));
+        // CPUスレッド数より多くはできない(CPUスレッド数を下げている間は、選んだ数より少なく動く)
+        rs.add(Row.slider("ワールド同時生成数", PracticeConfig::seedWorlds, v -> PracticeConfig.seedPickerWorlds = Math.min(v, PracticeConfig.seedThreads()),
+                1, Math.min(PracticeConfig.SEED_WORLDS_MAX, cores), 1, v -> v + " / " + Math.min(PracticeConfig.SEED_WORLDS_MAX, PracticeConfig.seedThreads()), SettingDocs.SEED_WORLDS));
         addMessage(rs);
         // CPUスレッド数と「探索を開始する」の間に、いつも PROGRESS_LINES 行(2 行)ぶんの場所を空けて、探索の進み具合を出す
         // (カーソルを合わせても説明は出さない)

@@ -7,6 +7,7 @@ import dev.acedia.mcsrpractice.seed.*;
 import dev.acedia.mcsrpractice.seed.verify.WorldInspector;
 
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 
 import java.util.*;
 
@@ -28,6 +29,10 @@ import java.util.*;
  *   <li>目当てが2つ以上 = 全部満たす。目当てごとに<b>別々の構造物</b>を使う(「村が2つ」= 違う村が2つ)。
  *       近い順に割り当てて、だめなら戻ってほかの組み合わせを試すので、割り当ての順番で取りこぼさない
  *   <li>オーバーワールドで、上に置いた廃ポータルの目当てに当たった廃ポータルが、ネザーの距離の起点になる
+ *   <li>ネザーは、(0, 0) から「先に行く目当てに選んだ構造物の距離 + {@link #CLEAR_MARGIN}」チャンク以内に、目当てに選ばなかった廃要塞・ネザー要塞があれば不合格
+ *       (反応を追って、目当てではないほうへ行ってしまうため)。先に行く目当て = (0, 0) からの距離の指定が一番短い目当て
+ *   <li>ネザーは、(0, 0) → 先に行く目当て → 残りの目当て(近い順)と移動する間の地形も見る。どれか 1 つの区間でも
+ *       {@link NetherTerrain#LIMIT} 点以上(埋まっている所が多いなど)なら不合格
  *   <li>ネザー要塞の目当てに "from_bastion": true があり、前に廃要塞の目当てがあれば、距離はその廃要塞から測る
  * </ul>
  *
@@ -53,6 +58,9 @@ public final class GoalsCondition implements SeedCondition {
     private static final List<String> OVERWORLD =
             Arrays.asList("village", "buried_treasure", "shipwreck", "desert_pyramid", "ruined_portal");
     private static final List<String> NETHER = Arrays.asList("bastion", "fortress");
+
+    /** 目当てではない廃要塞・ネザー要塞がないことを確かめる範囲。先に行く目当てに選んだ構造物の距離に足す(チャンク) */
+    public static final int CLEAR_MARGIN = 5;
 
     static String detailType(String kind) { return DETAIL_TYPE.get(kind); }
 
@@ -304,9 +312,13 @@ public final class GoalsCondition implements SeedCondition {
 
         BlockPos oldEntry = c.entryOrigin();
         Candidate[] chosen = new Candidate[goals.size()];
-        boolean found = assign(0, goals, candidates, chosen, new HashSet<>(), c, world, phase);
+        // 廃要塞があるかはバイオームで変わるので、段階2から
+        Surroundings around = dimension == SeedDimension.NETHER && phase >= 2 ? new Surroundings(goals, c) : null;
+        boolean found = assign(0, goals, candidates, chosen, new HashSet<>(), c, world, phase, around);
         c.entry(oldEntry); // こだわりの判定(廃ポータル)が起点を書き換えるので戻す
         if (!found) {
+            if (around != null && around.blocked) FailureReason.add(m, Lang.t("近くにほかの廃要塞・ネザー要塞がない"));
+            if (around != null && around.rough) FailureReason.add(m, Lang.t("ネザーの地形が移動しやすい"));
             // 合わなかった理由: 目当てごとに、調べた構造物と測った値(ワールドで確かめたもの)
             JsonArray tried = new JsonArray();
             for (int i = 0; i < goals.size(); i++) {
@@ -367,6 +379,110 @@ public final class GoalsCondition implements SeedCondition {
         return Decision.PASS;
     }
 
+    /** 先に行く目当ての周りにある廃要塞・ネザー要塞。目当てに選んだもの以外があれば不合格にする */
+    private static final class Surroundings {
+        /** 調べる範囲が一番広いとき(先に行く目当てが、指定した距離のぎりぎりにあるとき)に入るもの全部 */
+        private final List<Candidate> near = new ArrayList<>();
+        /** 先に行く目当ての番号と、距離の起点・測り方 */
+        private int first = -1;
+        private JsonObject query;
+        private BlockPos origin;
+        /** ほかの廃要塞・ネザー要塞があって外した組み合わせがあった */
+        boolean blocked;
+        /** 移動する間の地形が悪くて外した組み合わせがあった */
+        boolean rough;
+        private final EvaluationContext context;
+        /** 区間ごとの地形の点数(同じ区間を何度も調べない) */
+        private final Map<String, Double> scores = new HashMap<>();
+
+        Surroundings(List<Goal> goals, EvaluationContext c) {
+            context = c;
+            double nearest = Double.MAX_VALUE;
+            for (int i = 0; i < goals.size(); i++) {
+                Goal g = goals.get(i);
+                int chunks = originDistance(g);
+                if (chunks < 0) continue;
+                JsonObject q = SeedFiles.copy(g.query);
+                q.remove("min_chunks");
+                q.remove("min_blocks");
+                if (g.fromGoal >= 0) { // (0, 0) からの距離はいつもチャンクで測る(assign)
+                    q.remove("metric");
+                    q.remove("within_blocks");
+                }
+                q.addProperty("within_chunks", chunks + CLEAR_MARGIN);
+                double distance = chunks;
+                if (blocks(q)) {
+                    double within = Parameters.number(q, "within_blocks", chunks * 16.0);
+                    q.addProperty("within_blocks", within + CLEAR_MARGIN * 16);
+                    distance = within / 16;
+                }
+                if (distance < nearest) {
+                    nearest = distance;
+                    first = i;
+                    query = q;
+                }
+            }
+            if (first < 0) return;
+            origin = c.origin(query, "entry");
+            // 位置とバイオームだけで決まるので、裏のワールドがあっても段階2の調べ方でよい
+            for (String kind : NETHER)
+                for (VanillaStructures.Hit h : VanillaStructures.find(c, query, kind, 2, 16))
+                    near.add(new Candidate(kind, h));
+        }
+
+        private static boolean blocks(JsonObject q) {
+            return "euclid_blocks".equals(Parameters.text(q, "metric", ""));
+        }
+
+        /** (0, 0) からの距離の指定(チャンク)。廃要塞からの距離しか指定していなければ -1 */
+        private static int originDistance(Goal g) {
+            if (g.fromGoal < 0) return Parameters.integer(g.query, "within_chunks", 16);
+            if (!g.rule.has("bastion_within_chunks")) return Parameters.integer(g.rule, "spawn_within_chunks", -1);
+            int within = Parameters.integer(g.rule, "within_chunks", 33);
+            return within > 32 ? -1 : within;
+        }
+
+        boolean clear(Candidate[] chosen, Set<String> used) {
+            if (first < 0) return true;
+            ChunkPos p = chosen[first].hit.pos;
+            double limit = Parameters.distance(origin, p.x, p.z, query) + CLEAR_MARGIN * (blocks(query) ? 16 : 1);
+            for (Candidate other : near)
+                if (other.hit.distance <= limit && !used.contains(other.key)) {
+                    blocked = true;
+                    return false;
+                }
+            return true;
+        }
+
+        /** (0, 0) → 先に行く目当て → 残りの目当て(近い順)の、どの区間も移動しやすいか */
+        boolean passable(Candidate[] chosen) {
+            BlockPos at = origin != null ? origin : BlockPos.ORIGIN;
+            List<Candidate> left = new ArrayList<>(Arrays.asList(chosen));
+            Candidate next = first >= 0 ? chosen[first] : null;
+            while (!left.isEmpty()) {
+                if (next == null) {
+                    BlockPos from = at;
+                    next = Collections.min(left, Comparator.comparingDouble((Candidate a) -> center(a).getSquaredDistance(from)));
+                }
+                left.remove(next);
+                BlockPos from = at, to = center(next);
+                double score = scores.computeIfAbsent(from.getX() + "," + from.getZ() + ">" + to.getX() + "," + to.getZ(), k ->
+                        NetherTerrain.score(context.generator(SeedDimension.NETHER), from.getX(), from.getZ(), to.getX(), to.getZ()));
+                if (score >= NetherTerrain.LIMIT) {
+                    rough = true;
+                    return false;
+                }
+                at = to;
+                next = null;
+            }
+            return true;
+        }
+
+        private BlockPos center(Candidate c) {
+            return new BlockPos(c.hit.pos.x * 16 + 8, origin != null ? origin.getY() : 0, c.hit.pos.z * 16 + 8);
+        }
+    }
+
     /** 目当て i 以降に、まだ使っていない構造物を割り当てる。近い順に試し、だめなら戻る */
     private boolean assign(
             int i,
@@ -376,8 +492,9 @@ public final class GoalsCondition implements SeedCondition {
             Set<String> used,
             EvaluationContext c,
             boolean world,
-            int phase) {
-        if (i == goals.size()) return true;
+            int phase,
+            Surroundings around) {
+        if (i == goals.size()) return around == null || around.clear(chosen, used) && around.passable(chosen);
         List<Candidate> list = candidates.get(i);
         Goal goal = goals.get(i);
         if (goal.fromGoal >= 0) {
@@ -413,7 +530,7 @@ public final class GoalsCondition implements SeedCondition {
             if (world && !worldOk(goals.get(i), cand, c)) continue;
             used.add(cand.key);
             chosen[i] = cand;
-            if (assign(i + 1, goals, candidates, chosen, used, c, world, phase)) return true;
+            if (assign(i + 1, goals, candidates, chosen, used, c, world, phase, around)) return true;
             used.remove(cand.key);
         }
         return false;
