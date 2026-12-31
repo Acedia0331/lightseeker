@@ -16,32 +16,43 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 import java.util.Random;
 
-/** ピグリンが怒った原因と、交易した瞬間を記録する(サーバースレッド)。交易品の乱数をワールドごとに決まった並びにする(BarterRandom) */
+/**
+ * ピグリンが怒った原因と、交易した瞬間を記録する(サーバースレッド)。交易品の乱数をワールドごとに決まった並びにする(BarterRandom)。
+ * ブロックを壊すと、クライアントも同じ処理をほぼ同時に通る。記録が混ざらないように、サーバーの側だけを見る
+ */
 @Mixin(PiglinBrain.class)
 public abstract class PiglinBrainMixin {
     @Inject(method = "onGuardedBlockBroken", at = @At("HEAD"), require = 0)
     private static void mcsrpractice$guardedHead(PlayerEntity player, boolean blockOpen, CallbackInfo ci) {
-        PiglinMonitor.INSTANCE.onGuardedBlock(blockOpen);
+        if (!player.world.isClient) {
+            PiglinMonitor.INSTANCE.onGuardedBlock(blockOpen);
+        }
     }
 
     @Inject(method = "onGuardedBlockBroken", at = @At("RETURN"), require = 0)
     private static void mcsrpractice$guardedReturn(PlayerEntity player, boolean blockOpen, CallbackInfo ci) {
-        PiglinMonitor.INSTANCE.clearPending();
+        if (!player.world.isClient) {
+            PiglinMonitor.INSTANCE.clearPending();
+        }
     }
 
     @Inject(method = "onAttacked", at = @At("HEAD"), require = 0)
     private static void mcsrpractice$attackedHead(PiglinEntity piglin, LivingEntity target, CallbackInfo ci) {
-        PiglinMonitor.INSTANCE.onAttacked();
+        if (!piglin.world.isClient) {
+            PiglinMonitor.INSTANCE.onAttacked();
+        }
     }
 
     @Inject(method = "onAttacked", at = @At("RETURN"), require = 0)
     private static void mcsrpractice$attackedReturn(PiglinEntity piglin, LivingEntity target, CallbackInfo ci) {
-        PiglinMonitor.INSTANCE.clearPending();
+        if (!piglin.world.isClient) {
+            PiglinMonitor.INSTANCE.clearPending();
+        }
     }
 
     @Inject(method = "becomeAngryWith", at = @At("HEAD"), require = 0)
     private static void mcsrpractice$angry(PiglinEntity piglin, LivingEntity target, CallbackInfo ci) {
-        if (target instanceof PlayerEntity) {
+        if (target instanceof PlayerEntity && !piglin.world.isClient) {
             PiglinMonitor.INSTANCE.onBecomeAngry(piglin);
         }
     }

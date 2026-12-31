@@ -49,6 +49,7 @@
     "OptionsScreenMixin",
     "PersistentProjectileEntityMixin",
     "PiglinBrainMixin",
+    "GuardedBlockMixin",
     "DragonPathMixin",
     "PlayerAdvancementTrackerMixin",
     "ProjectileEntityMixin",

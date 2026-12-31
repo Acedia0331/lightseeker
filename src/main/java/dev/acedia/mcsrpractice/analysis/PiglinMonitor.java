@@ -4,6 +4,10 @@ import dev.acedia.mcsrpractice.mixin.BrainAccessor;
 import dev.acedia.mcsrpractice.mixin.ItemEntityAccessor;
 import dev.acedia.mcsrpractice.mixin.MemoryAccessor;
 import dev.acedia.mcsrpractice.record.RunRecorder;
+import net.minecraft.block.AbstractChestBlock;
+import net.minecraft.block.BarrelBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
@@ -47,7 +51,7 @@ public final class PiglinMonitor {
     public static final int BARTER_TICKS = 120;
 
     public enum Cause {
-        CHEST("チェスト等を開けた"),
+        CHEST("チェスト等を開けた・壊した"),
         GOLD_BLOCK("金のブロックを壊した"),
         ATTACKED("攻撃した"),
         NO_GOLD("金の防具なし"),
@@ -88,6 +92,7 @@ public final class PiglinMonitor {
 
     // サーバースレッドだけで触る
     private Cause pendingCause;
+    private boolean brokeContainer;
     /** 怒った理由。エンティティ id ではなく UUID で覚える(読み込み直し・クイックロードで id が変わっても残る)。怒りはセーブデータに残るので、ワールドを出ても消さない */
     private final Map<UUID, Cause> causes = new HashMap<>();
     private int cooldown;
@@ -97,8 +102,14 @@ public final class PiglinMonitor {
 
     // ---- PiglinBrainMixin から(サーバースレッド)
 
+    /** 壊したブロック。この直後に onGuardedBlock(false) が来る */
+    public void onGuardedBreak(Block block) {
+        brokeContainer = block instanceof AbstractChestBlock || block instanceof BarrelBlock || block instanceof ShulkerBoxBlock;
+    }
+
     public void onGuardedBlock(boolean opened) {
-        pendingCause = opened ? Cause.CHEST : Cause.GOLD_BLOCK;
+        pendingCause = opened || brokeContainer ? Cause.CHEST : Cause.GOLD_BLOCK;
+        brokeContainer = false;
     }
 
     public void onAttacked() {

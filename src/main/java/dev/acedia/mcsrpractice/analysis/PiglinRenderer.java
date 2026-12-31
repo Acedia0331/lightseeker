@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * ピグリンの表示(⑤)。画面ではなくピグリンそのものに付ける。
  * - 敵対しているピグリン: 頭の上に原因のアイコン(光らせるのは MobGlow)
- *   (チェスト = チェスト等を開けた / 金ブロック = 金のブロックを壊した / 剣 = 攻撃した / 金のヘルメット = 金の防具なし。分からなければ出さない)
+ *   (チェスト = チェスト等を開けた・壊した / 金ブロック = 金のブロックを壊した / 剣 = 攻撃した / 金のヘルメット = 金の防具なし。分からなければ出さない)
  */
 public final class PiglinRenderer {
     private static final ItemStack CHEST = new ItemStack(Items.CHEST);

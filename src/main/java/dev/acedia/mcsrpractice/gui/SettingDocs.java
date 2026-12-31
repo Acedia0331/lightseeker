@@ -107,7 +107,7 @@ public final class SettingDocs {
             + "{icon:piglin_angry}金を渡せば気がそれる\n"
             + "{icon:piglin_angry_no_gold}金を渡しても気がそれない";
     public static final String PIGLIN_ANGRY_ICON = "ピグリンの頭の上に、怒った理由をアイコンで表示します。\n\n"
-            + "{icon:chest}チェストを開けた\n"
+            + "{icon:chest}チェストを開けた・壊した\n"
             + "{icon:gold_block}金を壊した\n"
             + "{icon:iron_sword}攻撃した\n"
             + "{icon:golden_helmet}金の防具を着けていない";
