@@ -41,7 +41,6 @@ public final class TrajectoryPredictor {
     public ThrowerState state;
     /** 予測軌道。マルチショットは3本(先頭が中央) */
     public List<TrajectoryPath> paths = Collections.emptyList();
-    public TrajectoryPath noInertia;
     public List<Vec3d> spread = Collections.emptyList();
     /** 着弾範囲の円(当たる面ごと。ブロックの角などでは複数・途切れた弧になる) */
     public List<SpreadRegions.Region> regions = Collections.emptyList();
@@ -122,7 +121,6 @@ public final class TrajectoryPredictor {
         handleKeys(mc);
         active = false;
         state = null;
-        noInertia = null;
         regions = Collections.emptyList();
         flightOverlaps.clear();
         paths = Collections.emptyList();
@@ -185,17 +183,11 @@ public final class TrajectoryPredictor {
 
         List<TrajectoryPath> list = new ArrayList<>(aim.angles.length);
         for (float angle : aim.angles) {
-            list.add(TrajectorySimulator.simulate(kind, mc.world, spawn, velocity(aim, angle, null, true),
+            list.add(TrajectorySimulator.simulate(kind, mc.world, spawn, velocity(aim, angle, null),
                     player, hittable, tickingPredicate(mc), maxTicks, true));
         }
         paths = Collections.unmodifiableList(list);
         TrajectoryPath center = list.get(0);
-
-        boolean detail = trajectoryAim && PracticeConfig.trajPanel; // 慣性なしの軌道は右上の数値で使う
-        noInertia = detail && !aim.crossbow && kind != ProjectileKind.FISHING_BOBBER
-                ? TrajectorySimulator.simulate(kind, mc.world, spawn, velocity(aim, 0.0F, null, false),
-                player, hittable, maxTicks, false)
-                : null;
 
         // 乱数のぶれ(固定の32組)。着弾範囲の円と、エンティティに当たる割合に使う
         entityHitChance = Double.NaN;
@@ -213,7 +205,7 @@ public final class TrajectoryPredictor {
             int sameEntity = 0;
             Vec3d c = center.landingPos();
             for (double[] g : noise) {
-                TrajectoryPath p = TrajectorySimulator.simulate(kind, mc.world, spawn, velocity(aim, 0.0F, g, true),
+                TrajectoryPath p = TrajectorySimulator.simulate(kind, mc.world, spawn, velocity(aim, 0.0F, g),
                         player, hittable, maxTicks, false);
                 samples.add(p);
                 if (center.hitEntity() && p.hitEntity() && center.hitEntityBox.equals(p.hitEntityBox)) {
@@ -277,14 +269,14 @@ public final class TrajectoryPredictor {
         return s == null ? null : s::isTicking;
     }
 
-    private Vec3d velocity(Aim aim, float angle, double[] noise, boolean inertia) {
+    private Vec3d velocity(Aim aim, float angle, double[] noise) {
         if (aim.kind == ProjectileKind.FISHING_BOBBER) {
             return TrajectoryPhysics.bobber(state, noise); // 投げた人の速度は足さない
         }
         if (aim.crossbow) {
             return TrajectoryPhysics.crossbow(state, angle, aim.speed, noise);
         }
-        return TrajectoryPhysics.fromRotation(state, aim.kind.pitchOffset, aim.speed, noise, inertia);
+        return TrajectoryPhysics.fromRotation(state, aim.kind.pitchOffset, aim.speed, noise, true);
     }
 
     private static final class Aim {

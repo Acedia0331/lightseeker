@@ -231,7 +231,6 @@ final class Previews {
     }
 
     static Preview trajectoryDistance() { return StaticProjectileMore.distance(); }
-    static Preview trajectoryPanel() { return StaticProjectileMore.panel(); }
 
     /** One Cycle の判定(カード wave): 上に波、下に噴水でのベッド爆破(OneCyclePreview) */
     static Preview wave() {

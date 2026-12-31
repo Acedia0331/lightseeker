@@ -68,7 +68,6 @@ final class Catalog {
                                 Row.toggle("エンダーパールのテレポート先を表示する", () -> PracticeConfig.showPearlTeleport, v -> PracticeConfig.showPearlTeleport = v, SettingDocs.PEARL_TELEPORT).preview(ProjectilePreviews.teleport()),
                                 Row.subhead("数値", null),
                                 Row.toggle("飛距離を表示する", () -> PracticeConfig.showDistance, v -> PracticeConfig.showDistance = v, SettingDocs.DISTANCE).preview(Previews.trajectoryDistance()),
-                                Row.toggle("詳しい数値を表示する", () -> PracticeConfig.trajPanel, v -> PracticeConfig.trajPanel = v, SettingDocs.TRAJ_PANEL).preview(Previews.trajectoryPanel()),
                                 Row.subhead("対象", null),
                                 Row.chips(targetChips(), "対象", null)))
                 .add(new Card("hang", "パールハングの状態表示", "パールが空中で止まるかを表示する", icon(Items.ENDER_PEARL))

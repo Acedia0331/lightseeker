@@ -34,14 +34,14 @@ The Mod's text can be shown in English or Japanese (**Controls → Language**).
 - Landing area including random spread, the entity you will hit, and horizontal distance
 - Where an ender pearl will teleport you
 - The actual path of a projectile after it is thrown
-- Pearl hang status, and how far to raise render distance to release it
+- Pearl hang: the render distance needed to stop a pearl, and to release it
 
 ### Mob Aura
-- Mob invulnerability after being hit
-- Piglin bartering: anger and its cause, and time until each barter drops
+- Mob health and invulnerability after being hit
+- Piglin bartering: anger and its cause, gold left, and time until bartering ends
 
 ### Spawner ESP
-- Spawner state and seconds until the next spawn
+- Spawn efficiency and seconds until the next spawn
 - Preemptive navigation aids: spawners and chests in view, shown alongside the F3 pie chart
 - Baseline calibration: measures the pie chart values for your own PC and settings in a dedicated world
 

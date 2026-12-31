@@ -6,18 +6,15 @@ import dev.acedia.mcsrpractice.state.HudLayout;
 import dev.acedia.mcsrpractice.config.PracticeConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 /**
- * 全モード共通: ホットバーの右に撃つアイテムのアイコンと飛距離(水平)。投げた後は、実際に飛ぶ飛距離(TrajectoryPredictor.thrown)。
- * 詳細モード: 画面右上(F3表示中は右下)に数値一式。
+ * ホットバーの右に、撃つアイテムのアイコンと飛距離(水平)。投げた後は、実際に飛ぶ飛距離(TrajectoryPredictor.thrown)。
+ * その上に、これから投げるパールのハングと、ハング中のパールの数。
  */
 public final class TrajectoryHud {
     private TrajectoryHud() {
@@ -34,10 +31,11 @@ public final class TrajectoryHud {
         int sw = mc.getWindow().getScaledWidth();
         int sh = mc.getWindow().getScaledHeight();
 
-        // HUD配置: 飛距離・ハング・エンド埋まりの文字はまとめて動かす
+        // HUD配置: 飛距離・ハングの文字はまとめて動かす
         if (HudLayout.begin(HudLayout.Element.DISTANCE)) {
             try {
         // ホットバーの右: 撃つアイテムのアイコンと飛距離(水平)。照準付近には何も出さない
+        boolean distance = PracticeConfig.showDistance && (pred.thrown != null || trajectory && pred.active);
         if (PracticeConfig.showDistance && pred.thrown != null) {
             // 投げた後: 実際に飛ぶ飛距離
             int x = sw / 2 + 91 + 6;
@@ -56,19 +54,12 @@ public final class TrajectoryHud {
             if (!Double.isNaN(pred.entityHitChance)) {
                 // 枠と同じ色(低い = 黄色 → 高い = 赤)
                 int[] c = TrajectoryRenderer.entityColor(pred.entityHitChance);
-                tx = tr.drawWithShadow(matrices, " " + Math.round(pred.entityHitChance * 100) + "%", tx, y + 4,
+                tr.drawWithShadow(matrices, " " + Math.round(pred.entityHitChance * 100) + "%", tx, y + 4,
                         (c[0] << 16) | (c[1] << 8) | c[2]);
-            }
-            String rest = "";
-            if (PracticeConfig.enableHang && p.kind == ProjectileKind.ENDER_PEARL && p.hangs()) {
-                rest += " " + Lang.t("§dハング");
-            }
-            if (!rest.isEmpty()) {
-                tr.drawWithShadow(matrices, rest, tx, y + 4, 0xFFFFFF);
             }
         }
 
-        // ハング中のパール: ホットバー右の1段上に数と、解除に必要な描画距離の目安
+        // これから投げるパールのハングと、ハング中のパールの数・解除に必要な描画距離の目安
         if (PracticeConfig.enableHang) {
             int hanging = 0;
             int maxD = -1;
@@ -83,133 +74,50 @@ public final class TrajectoryHud {
                     }
                 }
             }
-            if (!trajectory && pred.active && pred.kind == ProjectileKind.ENDER_PEARL) {
-                List<String> hangLines = new ArrayList<>();
-                addHangLines(hangLines, pred);
-                int hy = sh - 19;
-                for (String line : hangLines) {
-                    tr.drawWithShadow(matrices, line, sw / 2 + 91 + 6, hy, 0xFFFFFF);
-                    hy -= 10;
-                }
+            // 飛距離を出しているときは、その上の段に
+            int hy = distance ? sh - 31 : sh - 19;
+            String hang = pred.active ? hangLine(pred) : null;
+            if (hang != null) {
+                hy = hangText(matrices, tr, hang, sw, sh, hy) - 12;
             }
+            hy = Math.min(hy, sh - 31);
             if (hanging > 0) {
                 String s = Lang.t("§dハング中 ×%s", hanging);
                 int release = maxD < 0 ? -1 : PearlHang.releaseDistance(maxD);
                 if (release >= 0) {
                     s += " " + Lang.t("§7解除: 描画距離 %s 以上", release);
                 }
-                tr.drawWithShadow(matrices, s, sw / 2 + 91 + 6, sh - 31, 0xFFFFFF);
+                hangText(matrices, tr, s, sw, sh, hy);
             }
         }
-
             } finally {
                 HudLayout.end();
             }
         }
-
-        // 右上パネル: 詳細モードの数値
-        List<String> lines = new ArrayList<>();
-        if (trajectory && PracticeConfig.trajPanel && pred.active) {
-            addDetailLines(lines, pred);
-        }
-        if (lines.isEmpty()) {
-            return;
-        }
-        int width = 0;
-        for (String s : lines) {
-            width = Math.max(width, tr.getWidth(s));
-        }
-        if (!HudLayout.begin(HudLayout.Element.PANEL)) {
-            return;
-        }
-        try {
-            int x = sw - width - 4;
-            int y = mc.options.debugEnabled ? sh - 60 - lines.size() * 10 : 4;
-            for (String s : lines) {
-                tr.drawWithShadow(matrices, s, x, y, 0xFFFFFF);
-                y += 10;
-            }
-        } finally {
-            HudLayout.end();
-        }
     }
 
-    private static String entityName(String key) {
-        return key == null ? Lang.t("エンティティ") : I18n.translate(key);
+    /** ホットバーの右に描く。画面の右からはみ出すときは、満腹度の上で右端にそろえる。描いた高さを返す */
+    private static int hangText(MatrixStack matrices, TextRenderer tr, String s, int sw, int sh, int y) {
+        int x = sw / 2 + 91 + 6;
+        int right = sw - 2 - tr.getWidth(s);
+        if (x > right) {
+            x = right;
+            y = Math.min(y, sh - 51);
+        }
+        tr.drawWithShadow(matrices, s, x, y, 0xFFFFFF);
+        return y;
     }
 
-    private static void addDetailLines(List<String> lines, TrajectoryPredictor pred) {
-        String src = Lang.t(pred.state.source == ThrowerState.Source.SERVER ? "サーバー" : "§eクライアント推定");
-        String head = Lang.t("§b軌道予測: §f%s", Lang.t(pred.kind.label));
-        if (!Float.isNaN(pred.pull)) {
-            head += " " + Lang.t("§7引き %s", (pred.pull >= 1.0F ? "§a" : "§e") + Math.round(pred.pull * 100) + "%");
+    /** これから投げるパールのハング。止まらず、止まる描画距離もなければ null */
+    private static String hangLine(TrajectoryPredictor pred) {
+        if (pred.kind != ProjectileKind.ENDER_PEARL || pred.main() == null) {
+            return null;
         }
-        if (pred.paths.size() > 1) {
-            head += " §7×" + pred.paths.size();
-        }
-        if (pred.coolingDown) {
-            head += " " + Lang.t("§cクールダウン中");
-        }
-        lines.add(head);
-        lines.add(Lang.t("§7入力: %s", src));
-
-        if (!Double.isNaN(pred.desync)) {
-            String color = pred.desync < 1.0E-6 ? "§a" : "§e";
-            lines.add(Lang.t("§7位置ずれ(C-S): %s", color + f3(pred.desync)));
-        }
-
-        TrajectoryPath p = pred.main();
-        if (p.end == TrajectoryPath.End.PORTAL) return;
-        if (!p.landed()) {
-            lines.add(Lang.t("§c着弾なし: %s (%s tick)", Lang.t(p.end.label), p.ticks));
-            return;
-        }
-        Vec3d feet = pred.state.feetPos();
-        Vec3d lp = p.landingPos();
-        if (p.hitEntity()) {
-            lines.add(Lang.t("§c命中: %s", entityName(p.hitEntityKey))
-                    + (Double.isNaN(pred.entityHitChance) ? "" : " " + Lang.t("§7(乱数込みで %s%%)", Math.round(pred.entityHitChance * 100))));
-        }
-        lines.add(Lang.t("§7着弾まで: §f%s tick §7(%s s)", p.ticks, f2(p.ticks / 20.0D)));
-        lines.add(Lang.t("§7水平 §f%s §7/ 高低差 §f%s", f2(horizontal(feet, lp)), signed(lp.y - feet.y)));
-        String label = Lang.t(pred.kind == ProjectileKind.ENDER_PEARL ? "テレポート先" : "着弾点");
-        lines.add("§7" + label + ": §f" + f2(lp.x) + ", " + f2(lp.y) + ", " + f2(lp.z));
-
-        if (pred.noInertia != null && pred.noInertia.landed()) {
-            Vec3d np = pred.noInertia.landingPos();
-            double shift = lp.distanceTo(np);
-            double dh = horizontal(feet, lp) - horizontal(feet, np);
-            lines.add(Lang.t("§7慣性: 着弾点 §f%s §7移動 (水平 %s)", f2(shift), signed(dh)));
-        } else if (pred.kind == ProjectileKind.CROSSBOW_ARROW) {
-            lines.add(Lang.t("§7慣性: クロスボウは加算されない"));
-        }
-        addHangLines(lines, pred);
-        Vec3d v = pred.state.velocity;
-        lines.add(Lang.t("§7速度: %s, %s, %s", f3(v.x), f3(v.y), f3(v.z)) + " " + Lang.t(pred.state.onGround ? "§a接地" : "§e空中"));
-
-        if (!Double.isNaN(pred.spreadRms)) {
-            lines.add(Lang.t("§7ばらつき: §f半径 %s §7(95%%) / ±%s (RMS)", f2(pred.spreadRadius), f2(pred.spreadRms)));
-            if (pred.regions.size() > 1) {
-                StringBuilder sb = new StringBuilder(Lang.t("§7着弾面: §e%s箇所", pred.regions.size()) + " §7(");
-                for (int i = 0; i < pred.regions.size(); i++) {
-                    if (i > 0) {
-                        sb.append(" / ");
-                    }
-                    sb.append(Math.round(pred.regions.get(i).fraction * 100)).append('%');
-                }
-                lines.add(sb.append(')').toString());
-            }
-        }
-    }
-
-    private static void addHangLines(List<String> lines, TrajectoryPredictor pred) {
-        if (!PracticeConfig.enableHang || pred.kind != ProjectileKind.ENDER_PEARL || pred.main() == null) return;
         TrajectoryPath p = pred.main();
         if (p.hangs()) {
-            lines.add(Lang.t("§dパールハング: §f%s tick 目に止まる(今の描画距離)", p.hangTick));
-        } else if (pred.hangRenderDistance >= 0) {
-            lines.add(Lang.t("§dパールハング: §f描画距離 %s 以下", pred.hangRenderDistance));
+            return Lang.t("§dパールハング: §f%s tick 目に止まる", p.hangTick);
         }
+        return pred.hangRenderDistance >= 0 ? Lang.t("§dパールハング: §f描画距離 %s 以下", pred.hangRenderDistance) : null;
     }
 
     private static double horizontal(Vec3d a, Vec3d b) {
@@ -220,17 +128,5 @@ public final class TrajectoryHud {
 
     private static String f1(double d) {
         return String.format(Locale.ROOT, "%.1f", d);
-    }
-
-    private static String f2(double d) {
-        return String.format(Locale.ROOT, "%.2f", d);
-    }
-
-    private static String f3(double d) {
-        return String.format(Locale.ROOT, "%.3f", d);
-    }
-
-    private static String signed(double d) {
-        return String.format(Locale.ROOT, "%+.2f", d);
     }
 }

@@ -2,6 +2,7 @@ package dev.acedia.mcsrpractice.state;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.acedia.mcsrpractice.config.PracticeConfig;
+import dev.acedia.mcsrpractice.config.PracticeConfig.DisplayLevel;
 import net.minecraft.client.MinecraftClient;
 
 /**
@@ -15,7 +16,6 @@ public final class HudLayout {
     public enum Element {
         STRIP("strip", "アイコン列"),
         DISTANCE("distance", "飛距離・パール"),
-        PANEL("panel", "軌道予測の数値"),
         MISSION("mission", "目標の丸"),
         WAVE("wave", "One Cycleの判定");
 
@@ -27,14 +27,31 @@ public final class HudLayout {
             this.label = label;
         }
 
+        /** この表示を出す設定が1つでも ON か */
+        public boolean enabled() {
+            switch (this) {
+                case STRIP:
+                    return PracticeConfig.eyeCertainty || PracticeConfig.boatSyncCheck || PracticeConfig.boatMeasure && PracticeConfig.boatAngleCheck
+                            || PracticeConfig.boatCorrectionShown() || PracticeConfig.fireMode == DisplayLevel.ICON
+                            || PracticeConfig.attackMode == DisplayLevel.ICON || PracticeConfig.breakMode == DisplayLevel.ICON
+                            || PracticeConfig.piglinDisplay && PracticeConfig.piglinAdmireLine
+                            || PracticeConfig.silverfishFinder && PracticeConfig.finderStrip;
+                case DISTANCE:
+                    return PracticeConfig.trajectory && PracticeConfig.showDistance || PracticeConfig.enableHang;
+                case MISSION:
+                    return PracticeConfig.missionHud && dev.acedia.mcsrpractice.mission.MissionManager.INSTANCE.mission().active;
+                case WAVE:
+                default:
+                    return PracticeConfig.damageWave;
+            }
+        }
+
         public int[] defaultRect(int sw, int sh) {
             switch (this) {
                 case STRIP:
                     return new int[]{sw / 2 - 91 - 6 - 100, sh - 27, 100, 27};
                 case DISTANCE:
                     return new int[]{sw / 2 + 91 + 4, sh - 45, 110, 43};
-                case PANEL:
-                    return new int[]{sw - 164, 2, 162, 64};
                 case MISSION:
                     return new int[]{sw - 54, 2, 52, 13};
                 case WAVE:

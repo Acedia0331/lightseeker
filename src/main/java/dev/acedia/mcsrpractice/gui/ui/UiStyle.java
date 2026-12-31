@@ -47,6 +47,12 @@ final class UiStyle {
         DrawableHelper.fill(m, x1, y1 + 1, x1 + 1, y2 - 1, c);
         DrawableHelper.fill(m, x2 - 1, y1 + 1, x2, y2 - 1, c);
     }
+    /** スイッチ(20×10)。v = 0(OFF)〜 1(ON) */
+    static void toggle(MatrixStack m, int x, int y, float v) {
+        box(m, x, y, x + 20, y + 10, lerpColor(OFF, ACCENT, v));
+        int kx = x + 1 + Math.round(10 * v);
+        box(m, kx, y + 1, kx + 8, y + 9, 0xFFF2F4F6);
+    }
     static int lerpColor(int a, int b, float t) {
         int r = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
         int g = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);

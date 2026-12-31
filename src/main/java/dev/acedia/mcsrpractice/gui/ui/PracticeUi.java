@@ -1440,10 +1440,7 @@ public class PracticeUi extends Screen {
             v = target;
         }
         anim.put(key, v);
-        int track = lerpColor(OFF, ACCENT, v);
-        box(m, x, y, x + 20, y + 10, track);
-        int kx = x + 1 + Math.round(10 * v);
-        box(m, kx, y + 1, kx + 8, y + 9, 0xFFF2F4F6);
+        UiStyle.toggle(m, x, y, v);
     }
 
     private void text(MatrixStack m, String s, int x, int y, int c) {

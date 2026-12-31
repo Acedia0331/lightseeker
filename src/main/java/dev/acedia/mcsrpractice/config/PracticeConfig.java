@@ -28,8 +28,6 @@ public final class PracticeConfig {
     // 線・落ちる場所・数字は個別の ON/OFF
     /** 軌道線(OFF なら着弾点だけ) */
     public static boolean trajLine = true;
-    /** 画面右上の数値 */
-    public static boolean trajPanel;
 
     /** パールのテレポート直後の体の箱 */
     public static boolean showPearlTeleport = false;
@@ -339,7 +337,6 @@ public final class PracticeConfig {
         catch (NumberFormatException e) { seedPickerRandomSeed = 0L; }
         trajectory = !"OFF".equals(get(p, "mode", "NORMAL"));
         trajLine = bool(p, "line", true);
-        trajPanel = bool(p, "panel", false);
         dispersion = Boolean.parseBoolean(get(p, "dispersion", String.valueOf(dispersion)));
         dispersionSamples = trajIntProp(p, "dispersionSamples", dispersionSamples, 4, 256);
         maxSimTicks = trajIntProp(p, "maxSimTicks", maxSimTicks, 20, 2000);
@@ -422,7 +419,7 @@ public final class PracticeConfig {
                     // 読めない行は 100% のまま
                 }
             }
-            if (key.startsWith("hud.")) {
+            if (key.startsWith("hud.") && !key.equals("hud.panel")) { // panel = なくした「軌道予測の数値」
                 try {
                     String[] xy = p.getProperty(key).split(",");
                     hudOffsets.put(key.substring(4), new int[]{Integer.parseInt(xy[0].trim()), Integer.parseInt(xy[1].trim())});
@@ -489,7 +486,6 @@ public final class PracticeConfig {
         p.setProperty("trajectory.highlightEntity", String.valueOf(highlightEntity));
         p.setProperty("trajectory.seeThroughWalls", String.valueOf(seeThroughWalls));
         p.setProperty("trajectory.line", String.valueOf(trajLine));
-        p.setProperty("trajectory.panel", String.valueOf(trajPanel));
         p.setProperty("trajectory.pearlTeleport", String.valueOf(showPearlTeleport));
         p.setProperty("trajectory.pearlHang", String.valueOf(enableHang));
         p.setProperty("trajectory.enable.pearl", String.valueOf(enablePearl));

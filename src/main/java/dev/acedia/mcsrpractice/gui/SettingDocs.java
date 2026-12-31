@@ -25,8 +25,6 @@ public final class SettingDocs {
     // ---- 軌道予測
     public static final String MODE = "弓やエンダーパールを投げる前に、プレイヤーの角度や慣性から計算した投射物の軌道を表示します。";
     public static final String TRAJ_LINE = "投げる前に、投射物の予測の軌道を白い線で表示します。";
-    public static final String TRAJ_PANEL = "着弾までの時間・距離・座標や、プレイヤーの移動による着弾点のずれを表示します。\n"
-            + "弓の引き具合、予測に使う位置・速度の取得元、クライアントとサーバーの位置ずれも確認できます。";
     public static final String DISPERSION = "乱数によるずれを考慮した場合の、おおよその着弾点の範囲を表示します。";
     public static final String DISTANCE = "ホットバーの右に、横方向の飛距離を表示します。\n投げた後は、実際に飛ぶ飛距離に切り替わります。\nエンティティを狙っているときは、当たる確率も表示します。";
     public static final String CONFIRMED = "投げた後、着弾するまで、投射物が通った所を白い線で表示します。";
@@ -38,7 +36,7 @@ public final class SettingDocs {
 
     // ---- パール
     public static final String PEARL_TELEPORT = "エンダーパールでテレポートした直後の、自分の当たり判定を表示します。\n体がブロックに埋まる割合が高いほど赤色が濃くなります。";
-    public static final String HANG = "パールが空中で止まる現象(パールハング)が起きているかと、描画距離をどこまで上げれば解除されるかを表示します。";
+    public static final String HANG = "パールが空中で止まる現象(パールハング)について、止めるのに必要な描画距離と、解除に必要な描画距離を表示します。";
 
     // ---- 角度・ボート
     public static final String PRECISE_ANGLE = "F3のFacingの角度を、指定した桁数まで表示します。\n"
