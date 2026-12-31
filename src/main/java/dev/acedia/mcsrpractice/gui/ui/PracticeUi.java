@@ -699,10 +699,12 @@ public class PracticeUi extends Screen {
             hoverPreview = c.preview;
         }
         boolean on = c.master == null || c.master.getAsBoolean();
-        // 見出しの名前の色: スイッチが OFF、または中の構造物を OFF にしている(SeedPicker の廃要塞など)と灰色
-        boolean nameOn = on && (c.active == null || c.active.getAsBoolean());
-        item(c.icon.get(), x + 6, y + HEAD_ICON_Y);
         Row inline = inlineRow(c, rows);
+        // 見出しの右に置いた ON/OFF の行(同期状態の表示など)も、その機能のスイッチとして見る
+        boolean inlineOff = inline != null && inline.kind == Row.Kind.TOGGLE && inline.get != null && !inline.get.getAsBoolean();
+        // 見出しの名前の色: スイッチが OFF、または中の構造物を OFF にしている(SeedPicker の廃要塞など)と灰色
+        boolean nameOn = on && !inlineOff && (c.active == null || c.active.getAsBoolean());
+        item(c.icon.get(), x + 6, y + HEAD_ICON_Y);
         int ctlRight = x + w - 8;
         int ctlW = 0;
         if (c.master != null) {
