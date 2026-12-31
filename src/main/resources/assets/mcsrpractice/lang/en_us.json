@@ -27,7 +27,7 @@
   "エンダーパールでテレポートした直後の、自分の当たり判定を表示します。\n体がブロックに埋まる割合が高いほど赤色が濃くなります。": "Shows your hitbox right after the ender pearl teleports you.\nThe more of it is inside blocks, the deeper the red.",
   "数値": "Numbers",
   "飛距離を表示する": "Show distance",
-  "ホットバーの右に、横方向の飛距離を表示します。\nエンティティを狙っているときは、当たる確率も表示します。": "Shows the horizontal distance to the right of the hotbar.\nWhen aiming at an entity, also shows the hit chance.",
+  "ホットバーの右に、横方向の飛距離を表示します。\n投げた後は、実際に飛ぶ飛距離に切り替わります。\nエンティティを狙っているときは、当たる確率も表示します。": "Shows the horizontal distance to the right of the hotbar.\nAfter you throw, it switches to the actual distance.\nWhen aiming at an entity, also shows the hit chance.",
   "詳しい数値を表示する": "Show detailed numbers",
   "着弾までの時間・距離・座標や、プレイヤーの移動による着弾点のずれを表示します。": "Shows the time, distance and coordinates of the landing point, and how your movement shifts it.",
   "弓の引き具合、予測に使う位置・速度の取得元、クライアントとサーバーの位置ずれも確認できます。": "Also shows bow draw, where the position and velocity used for the prediction come from, and the client–server position gap.",

@@ -84,6 +84,48 @@ public final class TrajectoryPredictor {
     }
 
     public void tick(MinecraftClient mc) {
+        predict(mc);
+        updateThrown(mc);
+    }
+
+    /** 投げた後に飛距離を出しておく時間 */
+    static final long THROWN_MS = 5000L;
+    /** 飛距離を出している、投げた後の弾。null = 出さない(予測の飛距離を出す) */
+    public ProjectileTracker.Flight thrown;
+    public ItemStack thrownIcon = ItemStack.EMPTY;
+    private ProjectileTracker.Flight lastThrown;
+    /** 投げてからの時間(一時停止中は進めない)と、前に進めた時刻 */
+    private long thrownAge, thrownTickMs;
+
+    private void updateThrown(MinecraftClient mc) {
+        long now = System.currentTimeMillis();
+        ProjectileTracker.Flight f = ProjectileTracker.lastShot();
+        if (f != lastThrown) {
+            lastThrown = f;
+            thrownAge = 0L;
+            thrownIcon = icon;
+        } else if (!mc.isPaused()) {
+            thrownAge += now - thrownTickMs;
+        }
+        thrownTickMs = now;
+        boolean flying = f != null && !f.done && !f.hanging && f.kind != ProjectileKind.FISHING_BOBBER;
+        thrown = f != null && PracticeConfig.trajectory && PracticeConfig.isEnabled(f.kind)
+                && showThrown(thrownAge, f.done, flying, active) ? f : null;
+    }
+
+    /**
+     * 投げてから5秒間と、着弾するまで出す。次の弾を構えたときは、着弾するか5秒たったら予測に戻す
+     *
+     * @param done   着弾したか、消えた
+     * @param flying 飛んでいる(ハングして止まったパールと、釣り竿のウキは入れない)
+     * @param aiming 次に投げる分の予測がある
+     */
+    static boolean showThrown(long ageMs, boolean done, boolean flying, boolean aiming) {
+        boolean recent = ageMs < THROWN_MS;
+        return aiming ? recent && !done : recent || flying;
+    }
+
+    private void predict(MinecraftClient mc) {
         ProjectileTracker.onClientWorld(mc.world);
         handleKeys(mc);
         active = false;
@@ -140,7 +182,7 @@ public final class TrajectoryPredictor {
 
         kind = aim.kind;
         pull = aim.pull;
-        icon = aim.stack;
+        icon = aim.stack.copy(); // 最後の1個を投げると、元のスタックは空になる
         state = sp != null ? ThrowerState.of(sp, ThrowerState.Source.SERVER) : ThrowerState.of(player, ThrowerState.Source.CLIENT);
         desync = sp != null ? player.getPos().distanceTo(state.feetPos()) : Double.NaN;
         coolingDown = kind == ProjectileKind.ENDER_PEARL && player.getItemCooldownManager().isCoolingDown(Items.ENDER_PEARL);

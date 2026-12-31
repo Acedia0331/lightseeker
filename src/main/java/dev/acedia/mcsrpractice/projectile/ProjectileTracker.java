@@ -46,11 +46,13 @@ public final class ProjectileTracker {
     private static volatile List<Flight> flights = Collections.emptyList();
     /** クライアントが直前に表示していた予測 */
     private static volatile Shown shown;
+    /** 自分が最後に撃った弾(着弾した後も残す。飛距離の表示用) */
+    private static volatile Flight lastShot;
     private static volatile World viewWorld;
     private static volatile long viewEpoch;
 
     public static void onClientWorld(World world) {
-        if (viewWorld != world) { viewWorld = world; viewEpoch++; shown = null; flights = Collections.emptyList(); }
+        if (viewWorld != world) { viewWorld = world; viewEpoch++; shown = null; flights = Collections.emptyList(); lastShot = null; }
     }
 
     private static final long SHOWN_MAX_AGE_MS = 250L;
@@ -62,6 +64,17 @@ public final class ProjectileTracker {
 
     public static ShotResult latest() {
         return latest;
+    }
+
+    /** 今いるワールドで、自分が最後に撃った弾。なければ null */
+    static Flight lastShot() {
+        Flight f = lastShot;
+        return f != null && f.epoch == viewEpoch && viewWorld != null && f.world.getRegistryKey() == viewWorld.getRegistryKey() ? f : null;
+    }
+
+    /** クイックロードした(サーバースレッド) */
+    public static void forgetLastShot() {
+        lastShot = null;
     }
 
     /** 飛行中の弾(着弾したもの・消えたもの・サーバーが止まって更新が途絶えたものは除く) */
@@ -97,6 +110,8 @@ public final class ProjectileTracker {
         public volatile List<Vec3d> observed = Collections.emptyList();
         public final TrajectoryPath shown;
         final ServerWorld world;
+        /** 撃ったときのワールドの時刻(tick) */
+        final long worldTime;
         final long epoch;
         public final ThrowerState thrower;
         /** サーバーtickごとに更新 */
@@ -105,9 +120,24 @@ public final class ProjectileTracker {
         public volatile boolean hanging;
         /** 弾の今の位置 */
         public volatile Vec3d currentPos;
+        /** 実際に落ちた場所。まだ落ちていなければ null */
+        volatile Vec3d landedPos;
+        /** 着弾したか、消えた */
+        volatile boolean done;
+
+        /** 投げた所からの横方向の飛距離。飛んでいる間は、今の速度のまま飛んで落ちる所まで。落ちる所がなければ NaN */
+        double distance() {
+            Vec3d to = landedPos != null ? landedPos : path.landingPos();
+            if (to == null) {
+                return Double.NaN;
+            }
+            Vec3d from = thrower.feetPos();
+            return Math.sqrt((to.x - from.x) * (to.x - from.x) + (to.z - from.z) * (to.z - from.z));
+        }
 
         Flight(int entityId, ProjectileKind kind, long startMs, TrajectoryPath path, ThrowerState thrower, Vec3d pos, ServerWorld world, TrajectoryPath shown) {
             this.world = world;
+            this.worldTime = world == null ? 0L : world.getTime();
             this.epoch = viewEpoch;
             this.shown = shown;
             this.observed = Collections.singletonList(pos);
@@ -302,8 +332,16 @@ public final class ProjectileTracker {
             IN_FLIGHT.put(proj.getEntityId(), f);
 
             List<Flight> next = new ArrayList<>(activeFlights());
-            next.add(new Flight(proj.getEntityId(), kind, now, model, thrower, spawn, sw, f.shown));
+            Flight flight = new Flight(proj.getEntityId(), kind, now, model, thrower, spawn, sw, f.shown);
+            next.add(flight);
             flights = Collections.unmodifiableList(next);
+            // マルチショットは、最初に出る真ん中の1本
+            Flight last = lastShot;
+            boolean volley = kind == ProjectileKind.CROSSBOW_ARROW && last != null && last.kind == kind && last.world == sw
+                    && last.worldTime == flight.worldTime;
+            if (sw != null && !volley && dev.acedia.mcsrpractice.state.ServerView.host(sw) == owner) {
+                lastShot = flight;
+            }
         } catch (Throwable t) {
             McsrPracticeClient.LOGGER.warn("Projectile tracking failed on spawn", t);
         }
@@ -373,6 +411,11 @@ public final class ProjectileTracker {
             return;
         }
         InFlight f = IN_FLIGHT.remove(proj.getEntityId());
+        Flight shot = findFlight(proj.getEntityId());
+        if (f != null && shot != null) {
+            // TrajectoryPath.landingPos と同じ(パールはテレポート先、ポーションは割れる位置)
+            shot.landedPos = f.kind == ProjectileKind.ENDER_PEARL || f.kind.isPotion() ? proj.getPos() : hit.getPos();
+        }
         removeFlight(proj.getEntityId());
         if (f == null) {
             return;
@@ -404,6 +447,7 @@ public final class ProjectileTracker {
         List<Flight> cur = flights;
         for (Flight fl : cur) {
             if (fl.entityId == id) {
+                fl.done = true;
                 List<Flight> next = new ArrayList<>(cur);
                 next.remove(fl);
                 flights = Collections.unmodifiableList(next);

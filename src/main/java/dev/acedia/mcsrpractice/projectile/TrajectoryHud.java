@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 全モード共通: ホットバーの右に撃つアイテムのアイコンと飛距離(水平)。
+ * 全モード共通: ホットバーの右に撃つアイテムのアイコンと飛距離(水平)。投げた後は、実際に飛ぶ飛距離(TrajectoryPredictor.thrown)。
  * 詳細モード: 画面右上(F3表示中は右下)に数値一式。
  */
 public final class TrajectoryHud {
@@ -38,7 +38,14 @@ public final class TrajectoryHud {
         if (HudLayout.begin(HudLayout.Element.DISTANCE)) {
             try {
         // ホットバーの右: 撃つアイテムのアイコンと飛距離(水平)。照準付近には何も出さない
-        if (trajectory && PracticeConfig.showDistance && pred.active) {
+        if (PracticeConfig.showDistance && pred.thrown != null) {
+            // 投げた後: 実際に飛ぶ飛距離
+            int x = sw / 2 + 91 + 6;
+            int y = sh - 19;
+            mc.getItemRenderer().renderGuiItemIcon(pred.thrownIcon, x, y);
+            double d = pred.thrown.distance();
+            tr.drawWithShadow(matrices, Double.isNaN(d) ? "§7-" : "§f" + f1(d), x + 18, y + 4, 0xFFFFFF);
+        } else if (trajectory && PracticeConfig.showDistance && pred.active) {
             TrajectoryPath p = pred.main();
             int x = sw / 2 + 91 + 6;
             int y = sh - 19;

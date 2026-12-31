@@ -549,6 +549,7 @@ public final class QuickSave {
             changeCount = 0;
             overflow = false;
             dev.acedia.mcsrpractice.state.EyeCertainty.INSTANCE.reset();
+            dev.acedia.mcsrpractice.projectile.ProjectileTracker.forgetLastShot();
             RunRecorder.INSTANCE.serverEvent("quickload", "", String.valueOf(blocks), String.valueOf(entities));
             // クライアント: ハートの表示を一瞬で合わせる・SpeedRunIGT のタイマーを戻す
             hudHealthTarget = s.player.health;

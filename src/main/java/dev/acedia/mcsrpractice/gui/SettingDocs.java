@@ -28,7 +28,7 @@ public final class SettingDocs {
     public static final String TRAJ_PANEL = "着弾までの時間・距離・座標や、プレイヤーの移動による着弾点のずれを表示します。\n"
             + "弓の引き具合、予測に使う位置・速度の取得元、クライアントとサーバーの位置ずれも確認できます。";
     public static final String DISPERSION = "乱数によるずれを考慮した場合の、おおよその着弾点の範囲を表示します。";
-    public static final String DISTANCE = "ホットバーの右に、横方向の飛距離を表示します。\nエンティティを狙っているときは、当たる確率も表示します。";
+    public static final String DISTANCE = "ホットバーの右に、横方向の飛距離を表示します。\n投げた後は、実際に飛ぶ飛距離に切り替わります。\nエンティティを狙っているときは、当たる確率も表示します。";
     public static final String CONFIRMED = "投げた後、着弾するまで、投射物が通った所を白い線で表示します。";
     public static final String HIGHLIGHT = "今の狙いで当たるエンティティを赤い枠で囲みます。\n"
             + "当たる確率が高いほど赤色が濃くなります。";
