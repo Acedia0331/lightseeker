@@ -45,7 +45,7 @@ final class MobAuraPreviews {
     // ------------------------------------------------------------ ゾンビを殴る動き(残り体力・無敵時間で同じ)
 
     /** 歩き始める位置・殴る位置(px)と、殴られて下がる長さ */
-    private static final float ZOMBIE_START = 122, ZOMBIE_REACH = 62, PUSH = 7;
+    private static final float ZOMBIE_START = 122, ZOMBIE_REACH = 78, PUSH = 7;
     /** 右から歩いてきて、最初に殴られる時刻(ms) */
     private static final long ZOMBIE_HIT = (long) ((ZOMBIE_START - ZOMBIE_REACH) / 16.0 / ZOMBIE_SPEED * 1000);
 
@@ -54,7 +54,12 @@ final class MobAuraPreviews {
     }
 
     private static float pushed(long t, long hit) {
-        return (float) (ease(span(t, hit, hit + 250)) * PUSH);
+        return (float) (PreviewScene.knockAlong((t - hit) / 50.0) * PUSH);
+    }
+
+    /** 殴られて浮いた足元の位置(px) */
+    private static float hopped(float feet, long t, long hit) {
+        return feet - (float) (PreviewScene.knockUp((t - hit) / 50.0) * 16);
     }
 
     /** hit に当たる腕の角度 */
@@ -87,6 +92,7 @@ final class MobAuraPreviews {
         int hits = t < ZOMBIE_HIT ? 0 : (int) Math.min(HITS, (t - ZOMBIE_HIT) / HIT_EVERY + 1);
         long last = ZOMBIE_HIT + (hits - 1) * HIT_EVERY, next = last + HIT_EVERY;
         float zx = hits == 0 ? zombieWalkX(t) : ZOMBIE_REACH + pushed(t, last);
+        float zf = hits == 0 ? FEET : hopped(FEET, t, last);
         // 押された分を歩いて戻ったところで、次の一撃
         double back = PUSH / ZOMBIE_SPEED / 16 * 1000;
         boolean walking = hits == 0 || hits < HITS && t > next - back;
@@ -98,14 +104,14 @@ final class MobAuraPreviews {
         boolean dead = hits == HITS;
         if (t < GONE) {
             double arms = -Math.PI / 1.5;
-            biped(m, Who.ZOMBIE, zx, FEET, false, (walking ? pose().walk(t / 1000.0 * ZOMBIE_SPEED / 1.6) : pose().still())
+            biped(m, Who.ZOMBIE, zx, zf, false, (walking ? pose().walk(t / 1000.0 * ZOMBIE_SPEED / 1.6) : pose().still())
                     .right(arms).left(arms).hurt(hits > 0 && (dead || t - last < 500))
                     .tilt(dead ? PreviewScene.deathTilt((t - last) / 50.0) : 0));
         }
         s.poof(m, zx + 14, FEET - 6, (t - GONE) / 500.0);
         if (hits > 0 && !dead) {
             m.push();
-            m.translate(zx, FEET - 34, 300);
+            m.translate(zx, zf - 34, 300);
             VertexConsumerProvider.Immediate v = mc().getBufferBuilders().getEntityVertexConsumers();
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true); // 縁と中身の前後は深度で決まる
@@ -140,13 +146,14 @@ final class MobAuraPreviews {
         // 右から実際の速さで歩いてくる → 殴られてノックバック → その場で止まる
         long hit = ZOMBIE_HIT;
         float zx = t < hit ? zombieWalkX(t) : ZOMBIE_REACH + pushed(t, hit);
+        float zf = t < hit ? FEET : hopped(FEET, t, hit);
         // この表示が ON のときは、殴られても赤くならない(水色の発光だけ)
         boolean invul = t >= hit && t < hit + 500;
         biped(m, Who.PLAYER, 38, FEET, true, pose().still().right(punch(t, hit)).left(0));
         double arms = -Math.PI / 1.5;
         Pose zp = t < hit ? pose().walk(t / 1000.0 * ZOMBIE_SPEED / 1.6) : pose().still();
         // 無敵時間中は枠ではなく水色に光る
-        glowing(invul ? PracticeConfig.INVUL_COLOR : 0, () -> biped(m, Who.ZOMBIE, zx, FEET, false, zp.right(arms).left(arms)));
+        glowing(invul ? PracticeConfig.INVUL_COLOR : 0, () -> biped(m, Who.ZOMBIE, zx, zf, false, zp.right(arms).left(arms)));
     }
 
     static void dragonScene(PreviewScene s, MatrixStack m, long t) {

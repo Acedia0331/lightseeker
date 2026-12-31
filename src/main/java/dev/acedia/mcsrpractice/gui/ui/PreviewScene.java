@@ -182,6 +182,14 @@ final class PreviewScene implements AutoCloseable {
     static double deathTilt(double deadTicks) {
         return Math.min(1, Math.sqrt(Math.max(0, (deadTicks - 1) / 20 * 1.6))) * 90;
     }
+    /** 殴られた mob のノックバック: 7 tick の放物線で、最高 0.5 ブロック。進んだ割合(横は等速)と、高さ(ブロック) */
+    static double knockAlong(double ticks) {
+        return Math.max(0, Math.min(1, ticks / 7));
+    }
+    static double knockUp(double ticks) {
+        double u = knockAlong(ticks);
+        return 4 * 0.5 * u * (1 - u);
+    }
     /** 死んだ mob が消えるときの煙(poof。explosion の絵を小さく) */
     void poof(MatrixStack m, float cx, float cy, double t) {
         if (t < 0 || t >= 1) return;

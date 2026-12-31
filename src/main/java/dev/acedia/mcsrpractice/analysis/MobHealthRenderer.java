@@ -18,14 +18,18 @@ import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.RayTraceContext;
 
 import java.util.Locale;
 
 /**
  * ダメージを受けた mob の頭の上に、ハートと残り体力を出す。壁越しには出さない。
+ * ただし、mob は見えていて、頭のすぐ上のブロックに表示が埋まるときは、ブロックを透かして出す。
  * 体力はバニラがクライアントへ送っている値なので、マルチプレイでも出る
  */
 public final class MobHealthRenderer {
@@ -53,14 +57,21 @@ public final class MobHealthRenderer {
             if (!shown(mc, e)) {
                 continue;
             }
-            Vec3d at = anchor(mc, e);
+            Box b = TrajectoryRenderer.renderBox(e);
+            double up = above(mc, e);
+            float health = ((LivingEntity) e).getHealth();
+            boolean through = buried(mc, b, up, width(mc.textRenderer, health) * SCALE) && visible(mc, cam, b);
             MatrixStack ms = new MatrixStack();
             ms.multiply(Vector3f.POSITIVE_X.getDegreesQuaternion(camera.getPitch()));
             ms.multiply(Vector3f.POSITIVE_Y.getDegreesQuaternion(camera.getYaw() + 180.0F));
-            ms.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+            ms.translate((b.minX + b.maxX) / 2.0D - cam.x, b.maxY + up - cam.y, (b.minZ + b.maxZ) / 2.0D - cam.z);
             ms.multiply(camera.getRotation());
             ms.scale(-SCALE, -SCALE, SCALE);
-            label(ms, vcp, mc.textRenderer, ((LivingEntity) e).getHealth());
+            if (through) {
+                labelThrough(ms, vcp, mc.textRenderer, health);
+            } else {
+                label(ms, vcp, mc.textRenderer, health);
+            }
         }
         vcp.draw();
         RenderSystem.popMatrix();
@@ -86,9 +97,30 @@ public final class MobHealthRenderer {
                 && mob.squaredDistanceTo(mc.gameRenderer.getCamera().getPos()) <= RANGE * RANGE;
     }
 
-    private static Vec3d anchor(MinecraftClient mc, Entity e) {
-        Box b = TrajectoryRenderer.renderBox(e);
-        return new Vec3d((b.minX + b.maxX) / 2.0D, b.maxY + above(mc, e), (b.minZ + b.maxZ) / 2.0D);
+    /** 頭の上から表示の上端までに、ブロックがあるか。横の壁は数えない(mob の幅より外は見ない) */
+    private static boolean buried(MinecraftClient mc, Box b, double up, double width) {
+        double x = (b.minX + b.maxX) / 2.0D, z = (b.minZ + b.maxZ) / 2.0D;
+        double half = Math.min(width, b.maxX - b.minX) / 2.0D - 0.01D;
+        Box space = new Box(x - half, b.maxY, z - half, x + half, b.maxY + up + HEART * SCALE, z + half);
+        return !mc.world.getBlockCollisions(null, space).allMatch(VoxelShape::isEmpty);
+    }
+
+    /** mob の体のどこかが、ブロックに隠れずに見えるか(ガラスは透ける) */
+    private static boolean visible(MinecraftClient mc, Vec3d cam, Box b) {
+        double x = (b.minX + b.maxX) / 2.0D, z = (b.minZ + b.maxZ) / 2.0D;
+        double dx = x - cam.x, dz = z - cam.z, d = Math.max(1.0E-4D, Math.sqrt(dx * dx + dz * dz));
+        double side = (b.maxX - b.minX) * 0.45D;
+        for (double h : new double[]{0.9D, 0.5D, 0.1D}) {
+            double y = b.minY + (b.maxY - b.minY) * h;
+            for (int i = -1; i <= 1; i++) {
+                Vec3d to = new Vec3d(x - dz / d * side * i, y, z + dx / d * side * i);
+                if (mc.world.rayTrace(new RayTraceContext(cam, to, RayTraceContext.ShapeType.VISUAL,
+                        RayTraceContext.FluidHandling.NONE, mc.player)).getType() == HitResult.Type.MISS) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static double above(MinecraftClient mc, Entity e) {
@@ -104,13 +136,33 @@ public final class MobHealthRenderer {
     /** 原点を下端の中央にして描く(設定画面の見本からも使う) */
     public static void label(MatrixStack ms, VertexConsumerProvider vcp, TextRenderer tr, float health) {
         String s = text(health);
-        float x = -(HEART + GAP + tr.getWidth(s)) / 2.0F;
+        float x = -width(tr, health) / 2.0F;
         VertexConsumer v = vcp.getBuffer(RenderLayer.getText(DrawableHelper.GUI_ICONS_TEXTURE));
         Matrix4f at = ms.peek().getModel().copy();
         heart(v, at, x, 16); // 縁
         at.addToLastColumn(new Vector3f(0.0F, 0.0F, 0.03F)); // 文字の影と同じだけ手前に
         heart(v, at, x, 52);
         tr.draw(s, x + HEART + GAP, -8.0F, 0xFFFFFFFF, true, ms.peek().getModel(), vcp, false, 0, 0xF000F0);
+    }
+
+    /** label と同じ見た目で、ブロックを透かして描く */
+    private static void labelThrough(MatrixStack ms, VertexConsumerProvider.Immediate vcp, TextRenderer tr, float health) {
+        String s = text(health);
+        float x = -width(tr, health) / 2.0F;
+        Matrix4f at = ms.peek().getModel();
+        RenderLayer icons = RenderLayer.getTextSeeThrough(DrawableHelper.GUI_ICONS_TEXTURE);
+        // 同じ束の中では描く順番が入れ替わるので、縁と影を描き切ってから中身と文字を描く
+        vcp.draw();
+        heart(vcp.getBuffer(icons), at, x, 16);
+        tr.draw(s, x + HEART + GAP + 1.0F, -7.0F, 0xFF3F3F3F, false, at, vcp, true, 0, 0xF000F0);
+        vcp.draw();
+        heart(vcp.getBuffer(icons), at, x, 52);
+        tr.draw(s, x + HEART + GAP, -8.0F, 0xFFFFFFFF, false, at, vcp, true, 0, 0xF000F0);
+        vcp.draw();
+    }
+
+    private static int width(TextRenderer tr, float health) {
+        return HEART + GAP + tr.getWidth(text(health));
     }
 
     private static void heart(VertexConsumer v, Matrix4f at, float x, int u) {

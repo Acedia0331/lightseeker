@@ -54,7 +54,7 @@ final class QuickSavePreviews {
      * ロードした後(LOAD からの ms)。斧(攻撃速度 0.8 = 25 tick)はロードの時点でたまっている。
      * 跳んで(初速 0.42)8 tick 目(落ちている途中)で当てるとクリティカル(1.5 倍): 石の斧 9 → 13.5。
      * 持ち替えると溜め直し(石の剣は攻撃速度 1.6 = 12.5 tick)。剣 5 → 7.5、合わせて 21 でクリーパー(体力 20)が倒れる。
-     * 当たるとノックバック(見本では横 0.2、上へ 0.4)。死んで 20 tick で倒れきって消える
+     * 当たるとノックバック(後ろへ 1.53 ブロック、最高 0.5 ブロックの放物線)。死んで 20 tick で倒れきって消える
      */
     private static final long TURN_FROM = 100, TURN_TO = 450, JUMP1 = 350, HIT1 = JUMP1 + 400, SWITCH = HIT1 + 100,
             APPROACH_FROM = SWITCH + 50, APPROACH_TO = APPROACH_FROM + 350, JUMP2 = 1100, HIT2 = JUMP2 + 400,
@@ -64,8 +64,8 @@ final class QuickSavePreviews {
     private static final float LOG_X = 112, START_X = LOG_X - 3 * 16, PLAYER_X = LOG_X - 16;
     /** ロードした後に近づく距離(px)。歩き 4.317 ブロック/秒で 350ms */
     private static final float APPROACH = 24;
-    /** クリーパー: 左から 0.088 ブロック/tick(28px/秒)で歩いてきて、人から 1.475 ブロックで止まり、30 tick で爆発 */
-    private static final float BLAST_X = PLAYER_X - 1.475F * 16, CREEPER_X0 = -16;
+    /** クリーパー: 左から 0.088 ブロック/tick(28px/秒)で歩いてきて、人から 2.475 ブロックで止まり、30 tick で爆発 */
+    private static final float BLAST_X = PLAYER_X - 2.475F * 16, CREEPER_X0 = -16;
     private static final long CREEPER_STOP = BLAST - 1500;
     private static final double CREEPER_PX_MS = 28 / 1000.0;
     private static final ItemStack SWORD = new ItemStack(Items.STONE_SWORD);
@@ -117,15 +117,15 @@ final class QuickSavePreviews {
     }
 
     /**
-     * 爆発で吹き飛ぶ人の {x のずれ, 高さ}(ブロック)。爆心から 1.475 ブロック、向きは爆心から目(1.62 上)へ、
-     * 強さは影響 0.754 の半分。足元の草はなくなるので 1 ブロック下(穴の底)まで落ちる。
-     * 右は残った原木と穴の壁で止まる。空中 0.91・地上 0.546 の減速と重力 0.08(LivingEntity.travel)
+     * 爆発で吹き飛ぶ人の {x のずれ, 高さ}(ブロック)。爆心から 2.475 ブロック、向きは爆心から目(1.62 上)へ、
+     * 強さは影響 0.588 の半分。足元の草は残るので、同じ高さに落ちる。右は残った原木で止まる。
+     * 空中 0.91・地上 0.546 の減速と重力 0.08(LivingEntity.travel)
      */
     private static double[] blown(double ticks) {
-        double dx = 1.475, dy = 1.62, d = Math.sqrt(dx * dx + dy * dy);
-        double impact = (1 - 1.475 / 6) * 0.5;
+        double dx = (PLAYER_X - BLAST_X) / 16.0, dy = 1.62, d = Math.sqrt(dx * dx + dy * dy);
+        double impact = (1 - dx / 6) * 0.5;
         double vx = dx / d * impact, vy = dy / d * impact;
-        double maxX = (LOG_X - HALF - PLAYER_X) / 16.0, floor = -1;
+        double maxX = (LOG_X - HALF - PLAYER_X) / 16.0, floor = 0;
         double x = 0, y = 0;
         boolean ground = false;
         int whole = (int) Math.floor(ticks);
@@ -230,32 +230,9 @@ final class QuickSavePreviews {
         return Math.max(0, py + (y - py) * f);
     }
 
-    /**
-     * 当たったクリーパーの {後ろへのずれ, 高さ}(ブロック)。ノックバックは上 0.4(LivingEntity.takeKnockback)、
-     * 横は見本では半分の 0.2(ゲームの 0.4 だと飛びすぎて見える)。空中 0.91・地上 0.546 の減速と重力 0.08
-     */
+    /** 当たったクリーパーの {後ろへのずれ, 高さ}(ブロック) */
     private static double[] knock(double ticks) {
-        if (ticks <= 0) {
-            return new double[]{0, 0};
-        }
-        double x = 0, y = 0, vx = 0.2, vy = 0.4, px = 0, py = 0;
-        boolean ground = false;
-        int whole = (int) Math.floor(ticks);
-        for (int i = 0; i <= whole; i++) {
-            px = x;
-            py = y;
-            x += vx;
-            y += vy;
-            if (y <= 0) {
-                y = 0;
-                vy = 0;
-                ground = true;
-            }
-            vy = ground ? 0 : (vy - 0.08) * 0.98;
-            vx *= ground ? 0.546 : 0.91;
-        }
-        double f = ticks - whole;
-        return new double[]{px + (x - px) * f, py + (y - py) * f};
+        return new double[]{PreviewScene.knockAlong(ticks) * 1.53, PreviewScene.knockUp(ticks)};
     }
 
     /** クリーパーが歩いてきた位置(px)。g = 前半の時刻 */
@@ -284,6 +261,10 @@ final class QuickSavePreviews {
                 int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.OVERWORLD);
                 boolean blasted = !loaded && t >= BLAST;
                 m.push();
+                if (loaded) {
+                    // 左へ飛ぶクリーパーが入るように、振り返る間に画面を 1 ブロック左へ向ける。倒れたら戻す
+                    m.translate(16 * ease((p - TURN_FROM) / (double) (TURN_TO - TURN_FROM)) * (1 - ease((p - DEAD) / (double) (AFTER - DEAD))), 0, 0);
+                }
                 // 地面(爆発で半円にえぐれる)
                 for (int c = -4; c <= COLS; c++) {
                     for (int r = 0; r < 3; r++) {
