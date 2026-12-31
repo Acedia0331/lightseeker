@@ -153,12 +153,14 @@ public final class MobHealthRenderer {
         RenderLayer icons = RenderLayer.getTextSeeThrough(DrawableHelper.GUI_ICONS_TEXTURE);
         // 同じ束の中では描く順番が入れ替わるので、縁と影を描き切ってから中身と文字を描く
         vcp.draw();
+        RenderSystem.disableDepthTest(); // 透かすレイヤーは、深度テストを自分では切らない
         heart(vcp.getBuffer(icons), at, x, 16);
         tr.draw(s, x + HEART + GAP + 1.0F, -7.0F, 0xFF3F3F3F, false, at, vcp, true, 0, 0xF000F0);
         vcp.draw();
         heart(vcp.getBuffer(icons), at, x, 52);
         tr.draw(s, x + HEART + GAP, -8.0F, 0xFFFFFFFF, false, at, vcp, true, 0, 0xF000F0);
         vcp.draw();
+        RenderSystem.enableDepthTest();
     }
 
     private static int width(TextRenderer tr, float health) {

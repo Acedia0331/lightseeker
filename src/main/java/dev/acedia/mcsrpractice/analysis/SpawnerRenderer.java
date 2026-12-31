@@ -45,6 +45,7 @@ public final class SpawnerRenderer {
         RenderSystem.loadIdentity();
         String left = String.format(Locale.ROOT, "%.1fs", s.spawnDelay / 20.0D);
         String open = Double.isNaN(s.open) ? null : SpawnSpace.percent(s.open) + "%";
+        RenderSystem.disableDepthTest(); // 透かすレイヤーは、深度テストを自分では切らない
         // 同じ束の中では描く順番が入れ替わるので、影を描き切ってから文字を描く
         for (int shadow = 1; shadow >= 0; shadow--) {
             line(mc.textRenderer, ms, vcp, left, -8, shadow, s.color());
@@ -53,6 +54,7 @@ public final class SpawnerRenderer {
             }
             vcp.draw();
         }
+        RenderSystem.enableDepthTest();
         RenderSystem.popMatrix();
     }
 
