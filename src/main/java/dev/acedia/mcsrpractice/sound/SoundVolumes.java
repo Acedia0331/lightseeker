@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 音ごとの音量。リソースパック Silent Moon の sounds フォルダにある音を、音ごとに 0〜100% に下げる。
+ * 音ごとの音量。リソースパック Silent Moon の sounds フォルダにある音と、実績の挑戦の達成の音を、音ごとに 0〜100% に下げる。
  *
  * <pre>
  * - 1つの音 = 同じ名前で番号だけ違うファイルのまとまり(click1〜click8 で1つ)。鍵はファイルの場所から番号を取ったもの
@@ -77,6 +77,9 @@ public final class SoundVolumes {
                     {"random/drink", "飲む", "random/drink.ogg", "random/drink"},
                     {"item/shield/block", "盾で防ぐ", "item/shield/block(5個)", "item/shield/block1"},
                     {"item/totem/use_totem", "不死のトーテム", "item/totem/use_totem.ogg", "item/totem/use_totem"},
+            }),
+            new Category("実績", new String[][]{
+                    {"ui/toast/challenge_complete", "挑戦の達成", "ui/toast/challenge_complete.ogg", "ui/toast/challenge_complete"},
             }),
             new Category("トライデント", new String[][]{
                     {"item/trident/throw", "投げる", "item/trident/throw(2個)", "item/trident/throw1"},

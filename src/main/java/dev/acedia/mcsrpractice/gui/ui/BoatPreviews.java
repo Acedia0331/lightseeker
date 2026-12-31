@@ -567,7 +567,7 @@ final class BoatPreviews {
 
     /**
      * 1 投目(55%)を投げて F3+C → アイが割れた後に横へ歩く(2 投目の確率が段階的に上がる。同期がとれていないので灰色)
-     * → 止まって位置が届くと(最大 1 秒)白の「55%→98%」→ 2 投目を投げて F3+C
+     * → 止まって位置が届くと(最大 1 秒)白の「55%→98%」→ 2 投目を投げて F3+C → アイが消えたら「98%」だけ
      */
     static Preview certainty() {
         return (dh, m, x, y, w) -> {
@@ -598,7 +598,8 @@ final class BoatPreviews {
                 boolean gray1 = t < walks[0][1] + 1000;
                 boolean gray2 = t < walks[1][1] + 1000;
                 final String sec = second;
-                hudCertainty(m, "55%", sec, gray1, gray2);
+                boolean finished = t >= throw2 + FLIGHT;
+                hudCertainty(m, finished ? sec : "55%", finished ? null : sec, gray1, gray2);
                 return height;
             }
         };

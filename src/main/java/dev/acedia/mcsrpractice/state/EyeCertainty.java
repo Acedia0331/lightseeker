@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 2投目: 1投目を投げた後、今の位置から2投目を投げて今の位置で測った場合(1投目は測った位置、測っていなければ投げた位置)。
  *        2投目を投げた後は、その測った位置(まだなら今の位置)。3投目を投げたら、それを新しい1投目にする。
  *        表示するのは、1投目のアイが消えて(割れた・落ちた)、1投目の位置から横に 1 ブロック以上動いたあと(showSecond)。
+ * 2投目を F3+C で測って、そのアイが消えたら: 2投目の数字だけにする(finished)。20 秒たったら投げる前に戻す。
  * 要塞の位置: 今の位置から一番近い要塞(アイの行き先と同じ求め方。サーバーのスレッドで探し、16 ブロック動いたら探し直す)。
  * 計算は重いので別のスレッドで、5 tick ごと。シングルプレイのオーバーワールドだけ。
  * </pre>
@@ -43,6 +44,13 @@ public final class EyeCertainty {
     public boolean showSecond;
     /** 2投目を出すのに必要な、1投目の位置からの横の距離(ブロック) */
     private static final double SECOND_MOVE = 1.0D;
+    /** 2投目を測ってアイが消えたか(2投目の数字だけを出す) */
+    public boolean finished;
+    private long finishedMs;
+    /** 2投目の数字だけを出しておく時間(補正回数を残す時間と同じ) */
+    static final long FINISHED_MS = 20000L;
+    /** finished の間に計算しておく、投げる前に戻したときの1投目の確率 */
+    private volatile double next = Double.NaN;
 
     private static final long THROW_KEEP_MS = 5 * 60 * 1000L;
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor(r -> {
@@ -81,6 +89,11 @@ public final class EyeCertainty {
     /** 1 投目を投げたか(1 つ目の数字は、投げた後は灰色にしない) */
     public boolean thrown() {
         return firstThrow != null;
+    }
+
+    /** 2 投目を投げたか(2 つ目の数字も、投げた後は灰色にしない) */
+    public boolean secondThrown() {
+        return secondThrow != null;
     }
     private volatile Throw secondThrow;
 
@@ -122,6 +135,7 @@ public final class EyeCertainty {
         if (!PracticeConfig.eyeCertainty || p == null || sw == null || mc.world.getRegistryKey() != World.OVERWORLD) {
             visible = false;
             showSecond = false;
+            finished = false;
             first = Double.NaN;
             second = Double.NaN;
             return;
@@ -132,6 +146,20 @@ public final class EyeCertainty {
             secondThrow = null;
             f = null;
         }
+        Throw s = secondThrow;
+        boolean done = f != null && s != null && s.measured() && s.eye.removed;
+        if (done && !finished) {
+            finishedMs = System.currentTimeMillis();
+            next = Double.NaN;
+        } else if (done && System.currentTimeMillis() - finishedMs >= FINISHED_MS) {
+            firstThrow = null;
+            secondThrow = null;
+            f = null;
+            done = false;
+            first = next;
+            second = Double.NaN;
+        }
+        finished = done;
         visible = f != null || p.inventory.count(Items.ENDER_EYE) > 0;
         if (f == null) {
             showSecond = false;
@@ -153,7 +181,8 @@ public final class EyeCertainty {
         // サーバー側のプレイヤーの位置を直接使う(鉄ブーツと同じ)
         net.minecraft.server.network.ServerPlayerEntity serverPlayer = ServerView.player(mc);
         final double sx = serverPlayer != null ? serverPlayer.getX() : px, sz = serverPlayer != null ? serverPlayer.getZ() : pz;
-        final Throw t1 = f, t2 = secondThrow;
+        final Throw t1 = f, t2 = f == null ? null : secondThrow;
+        final boolean after = done;
         final BlockPos near = nearestWorld == sw ? nearest : null;
         // 標準偏差は「測量方法」で選んだもの
         final boolean boat = PracticeConfig.boatMeasure;
@@ -162,6 +191,9 @@ public final class EyeCertainty {
             try {
                 compute(px, pz, sx, sz, t1, t2, near, sigma);
                 logIfMeasured(t1, t2, boat, sigma);
+                if (after) {
+                    next = fresh(px, pz, sx, sz, near, sigma);
+                }
             } catch (RuntimeException e) {
                 first = Double.NaN;
                 second = Double.NaN;
@@ -171,10 +203,14 @@ public final class EyeCertainty {
         });
     }
 
+    /** まだ投げていないとき: サーバーの位置(sx,sz)から投げて、今の位置で測る(位置を送っていない分だけずれる) */
+    private static double fresh(double px, double pz, double sx, double sz, BlockPos near, double sigma) {
+        return near == null ? Double.NaN : StrongholdRanker.certainty1(px, pz, yaw(sx, sz, near), sigma, chunk(near));
+    }
+
     private void compute(double px, double pz, double sx, double sz, Throw t1, Throw t2, BlockPos near, double sigma) {
         if (t1 == null) {
-            // まだ投げていない: サーバーの位置(sx,sz)から投げて、今の位置で測る(位置を送っていない分だけずれる)
-            first = near == null ? Double.NaN : StrongholdRanker.certainty1(px, pz, yaw(sx, sz, near), sigma, chunk(near));
+            first = fresh(px, pz, sx, sz, near, sigma);
             second = Double.NaN;
             return;
         }

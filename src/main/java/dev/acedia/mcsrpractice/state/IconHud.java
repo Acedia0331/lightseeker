@@ -615,16 +615,20 @@ public final class IconHud {
         m.pop();
     }
 
-    /** 要塞の特定率をアイコンの下に: 「55%」、2投目を出すときは「55%→100%」(白) */
+    /** 要塞の特定率をアイコンの下に: 「55%」、2投目を出すときは「55%→100%」、2投目を測ってアイが消えたら「100%」(白) */
     private static void certaintyText(MatrixStack m, TextRenderer tr, EyeCertainty ec, int x, int y) {
         double first = ec.first, second = ec.second;
+        if (ec.finished) {
+            certaintyLabel(m, tr, percent(second), null, false, false, x, y);
+            return;
+        }
         boolean both = ec.showSecond && !Double.isNaN(second);
         // 同期がとれていない間は「今投げたら」の数字を灰色(この数字のまま投げても当てにならない)
-        // 灰色にするのはこれから投げる分だけ。1 投目を投げた後の 1 つ目の数字は白のまま
+        // 灰色にするのはこれから投げる分だけ。投げた後の数字は白のまま
         Boolean sync = BoatEye.INSTANCE.syncOk;
         boolean unsynced = sync != null && !sync;
         certaintyLabel(m, tr, percent(first), both ? percent(second) : null,
-                unsynced && !ec.thrown(), unsynced, x, y);
+                unsynced && !ec.thrown(), unsynced && !ec.secondThrown(), x, y);
     }
 
     /** 特定率の文字(「55%」または「55%→98%」)。gray1・gray2 はそれぞれの数字を灰色に。設定画面の見本からも使う */
