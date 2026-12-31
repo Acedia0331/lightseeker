@@ -88,7 +88,7 @@ public final class TrajectoryPredictor {
         updateThrown(mc);
     }
 
-    /** 投げた後に飛距離を出しておく時間 */
+    /** 投げた後に飛距離を出しておく時間の上限 */
     static final long THROWN_MS = 5000L;
     /** 飛距離を出している、投げた後の弾。null = 出さない(予測の飛距離を出す) */
     public ProjectileTracker.Flight thrown;
@@ -108,21 +108,13 @@ public final class TrajectoryPredictor {
             thrownAge += now - thrownTickMs;
         }
         thrownTickMs = now;
-        boolean flying = f != null && !f.done && !f.hanging && f.kind != ProjectileKind.FISHING_BOBBER;
         thrown = f != null && PracticeConfig.trajectory && PracticeConfig.isEnabled(f.kind)
-                && showThrown(thrownAge, f.done, flying, active) ? f : null;
+                && showThrown(thrownAge, f.done) ? f : null;
     }
 
-    /**
-     * 投げてから5秒間と、着弾するまで出す。次の弾を構えたときは、着弾するか5秒たったら予測に戻す
-     *
-     * @param done   着弾したか、消えた
-     * @param flying 飛んでいる(ハングして止まったパールと、釣り竿のウキは入れない)
-     * @param aiming 次に投げる分の予測がある
-     */
-    static boolean showThrown(long ageMs, boolean done, boolean flying, boolean aiming) {
-        boolean recent = ageMs < THROWN_MS;
-        return aiming ? recent && !done : recent || flying;
+    /** 着弾する(done)まで出す。5秒たっても着弾しなければ消す */
+    static boolean showThrown(long ageMs, boolean done) {
+        return !done && ageMs < THROWN_MS;
     }
 
     private void predict(MinecraftClient mc) {
