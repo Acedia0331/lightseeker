@@ -285,7 +285,7 @@ public final class MissionManager {
     public void changed(boolean definition) {
         apply(definition);
         if (definition) {
-            sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, ANCHOR_VOLUME); // 目標を決めた
+            soundGoalSet();
         }
     }
 
@@ -310,7 +310,7 @@ public final class MissionManager {
         m.copyDefinition(draft());
         m.defined = true;
         apply(true);
-        sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, ANCHOR_VOLUME); // 目標を決めた
+        soundGoalSet();
     }
 
     /** 進み具合を消して、今いるワールドから数え直す(音は鳴らさない) */
@@ -321,8 +321,13 @@ public final class MissionManager {
     /** リスポーンアンカーの音(目標を決めた・失敗した)の大きさ。ほかの音(0.25)の 2 倍 */
     private static final float ANCHOR_VOLUME = 0.5F;
 
+    /** 目標を設定した・練習の目標を ON にした音(リスポーンアンカーでリスポーン地点を設定した時の音) */
+    public void soundGoalSet() {
+        sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, ANCHOR_VOLUME);
+    }
+
     /** 目標の音(ON/OFF なし。いつも鳴らす) */
-    public void sound(SoundEvent e) {
+    private void sound(SoundEvent e) {
         sound(e, 0.25F);
     }
 

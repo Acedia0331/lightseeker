@@ -186,7 +186,7 @@ final class Catalog {
                     MissionManager.INSTANCE.mission().active = v;
                     MissionManager.INSTANCE.changed(false);
                     if (v) {
-                        MissionManager.INSTANCE.sound(net.minecraft.sound.SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE);
+                        MissionManager.INSTANCE.soundGoalSet();
                     }
                 })
                 .doc(SettingDocs.MISSION)
