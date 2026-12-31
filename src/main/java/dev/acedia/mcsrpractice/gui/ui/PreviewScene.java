@@ -273,14 +273,6 @@ final class PreviewScene implements AutoCloseable {
         flat(); m.push(); m.translate(x, y, 300); m.scale(size, size, 1);
         mc().textRenderer.draw(m, value, 0, 0, color); m.pop();
     }
-    /** HUD helpers take screen coordinates and are called outside a scene window. */
-    static void hudItem(MatrixStack m, ItemStack stack, int x, int y, int ring, String number,
-                        int numberColor, double gauge, int gaugeColor) {
-        IconHud.itemWithRing(mc(), stack, x, y, ring);
-        if (number != null) IconHud.number(m, mc().textRenderer, number, x, y, numberColor);
-        if (!Double.isNaN(gauge)) IconHud.gauge(m, x, y + 17, gauge, gaugeColor);
-    }
-
     /** 縁取りがゲージのアイコン(燃焼時間) */
     static void hudLevelItem(MatrixStack m, ItemStack stack, int x, int y, int ring, String number, int numberColor, double level) {
         IconHud.itemWithLevelRing(mc(), stack, x, y, ring, level);

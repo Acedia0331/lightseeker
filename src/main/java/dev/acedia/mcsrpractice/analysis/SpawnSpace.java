@@ -23,7 +23,7 @@ import java.util.List;
  * スポナー自身がふさぐ分は必ず残るので、それを除いた残りを 100% とする。
  * </pre>
  */
-final class SpawnSpace {
+public final class SpawnSpace {
     static final int RANGE = 4;
     private static final double HALF = 0.3D;
     private static final double HEIGHT = 1.8D;
@@ -34,7 +34,7 @@ final class SpawnSpace {
     /** 足元の高さ(-1・0・+1)ごとの、湧けない位置の長方形 {x0, z0, x1, z1}。座標はスポナーのブロックの角から */
     private final List<List<double[]>> blocked = new ArrayList<>();
 
-    SpawnSpace() {
+    public SpawnSpace() {
         for (int i = 0; i < 3; i++) {
             blocked.add(new ArrayList<>());
         }
@@ -46,7 +46,7 @@ final class SpawnSpace {
     }
 
     /** 体が重なってはいけない箱 */
-    void addBody(double x0, double y0, double z0, double x1, double y1, double z1) {
+    public void addBody(double x0, double y0, double z0, double x1, double y1, double z1) {
         for (int i = 0; i < 3; i++) {
             double feet = i - 1;
             if (y1 > feet + EPS && y0 < feet + HEIGHT - EPS) {
@@ -61,7 +61,7 @@ final class SpawnSpace {
     }
 
     /** 湧ける割合(0〜1)。スポナーがふさぐ分を除く */
-    double ratio() {
+    public double ratio() {
         addSpawner();
         return open() / ALONE;
     }

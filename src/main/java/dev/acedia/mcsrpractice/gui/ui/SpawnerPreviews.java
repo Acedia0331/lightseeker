@@ -4,6 +4,8 @@ import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.flat;
 import static dev.acedia.mcsrpractice.gui.ui.PreviewScene.span;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.acedia.mcsrpractice.analysis.SilverfishFinder;
+import dev.acedia.mcsrpractice.analysis.SpawnSpace;
+import dev.acedia.mcsrpractice.analysis.SpawnerRenderer;
 import dev.acedia.mcsrpractice.gui.ui.UiModel.Preview;
 import dev.acedia.mcsrpractice.state.FinderPanel;
 import net.minecraft.client.MinecraftClient;
@@ -17,14 +19,15 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
+import net.minecraft.client.render.entity.model.BlazeEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.model.SilverfishEntityModel;
-import net.minecraft.client.render.entity.model.ZombieEntityModel;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.util.math.Vector3f;
 import net.minecraft.client.util.math.Vector4f;
+import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Identifier;
@@ -35,7 +38,7 @@ import java.util.Random;
 
 /**
  * Spawner ESP の見本。
- * ① は横から見た場面(スポナーの中で本物のモデルが回る・湧いたときの粒子)。
+ * ① はネザー要塞のブレイズスポナーを横から見た場面(スポナーの中で本物のモデルが回る・湧いたときの粒子)。
  * ②〜⑦ は一人称の場面を本物の遠近で描く(エンド要塞のポータル部屋。壁は半透明で、奥のスポナーが見える)。
  * 円グラフはバニラの F3 と同じ形・色(名前のハッシュ)で、割合は自動測定の値。
  */
@@ -55,18 +58,16 @@ final class SpawnerPreviews {
     private static final Identifier MOSSY = id("block/mossy_stone_bricks");
     private static final Identifier CRACKED = id("block/cracked_stone_bricks");
     private static final Identifier SPAWNER_TEX = id("block/spawner");
-    private static final Identifier COBBLE = id("block/cobblestone");
-    private static final Identifier MOSSY_COBBLE = id("block/mossy_cobblestone");
-    private static final Identifier STONE = id("block/stone");
     private static final Identifier SILVERFISH_TEX = id("textures/entity/silverfish.png");
-    private static final Identifier ZOMBIE_TEX = id("textures/entity/zombie/zombie.png");
     private static final Identifier STEVE = id("textures/entity/steve.png");
     private static final Identifier WIDGETS = id("textures/gui/widgets.png");
-    private static final ItemStack SPAWNER = new ItemStack(Items.SPAWNER);
+    private static final Identifier NETHER_BRICKS = id("block/nether_bricks");
+    private static final Identifier BLAZE_TEX = id("textures/entity/blaze.png");
+    private static final ItemStack PICKAXE = new ItemStack(Items.IRON_PICKAXE);
 
     private static final class Models {
         static final SilverfishEntityModel<?> SILVERFISH = new SilverfishEntityModel<>();
-        static final ZombieEntityModel<?> ZOMBIE = new ZombieEntityModel<>(0, false);
+        static final BlazeEntityModel<Entity> BLAZE = new BlazeEntityModel<>();
         static final PlayerEntityModel<?> PLAYER = new PlayerEntityModel<>(0, false);
     }
 
@@ -600,77 +601,135 @@ final class SpawnerPreviews {
 
     // ------------------------------------------------------------ ① スポナーの稼働状態(横から見た場面)
 
+    /** 柱の上・下のブロックを掘り始める時刻と、1 個にかかる時間(ネザーレンガを鉄のツルハシで 10 tick) */
+    private static final long MINE_UP = 700, MINE_DOWN = 1500, MINE_MS = 500;
+    /** 4 体湧いて満杯になる時刻、プレイヤーが離れ始める時刻、遠くなって止まる時刻(ms) */
+    private static final long SPAWN = 3400, LEAVE = 5400, FAR = LEAVE + 550;
+    private static final int FEET = H - 16;
+    private static final float SPAWNER_X = 80, PILLAR_X = 48, PLAYER_X = 30;
+    /** ブレイズ {x(px), 足元の高さ(ブロック), 奥行き(スポナーの中心から。ブロック)}。初めの 2 体は前からいて、残りの 4 体が湧く */
+    private static final float[][] BLAZES = {{57, 2.3F, 1.5F}, {114, 2.5F, -1.2F},
+            {64, 0, -1.8F}, {107, 0, 1.0F}, {70, 1, 2.4F}, {115, 1, -2.2F}};
+
     /**
-     * 0〜2000: 緑で数える(中のゾンビは回り、湧く直前ほど速い)。2000: ゾンビが湧く(煙・炎・ポン)。
-     * 2600〜3600: プレイヤーが左へ離れる → 灰(止まって回らない)
+     * 緑: プレイヤーが横の柱を掘ると、湧ける場所の割合が上がる → 4 体湧いて周りが 6 体になり、赤 → 離れると灰色で秒数が止まる。
+     * 割合は、場面のブロック・ブレイズ・プレイヤーの位置から、実際の表示と同じ計算で出す
      */
     static Preview status() {
         return (dh, m, x, y, w) -> {
-            long t = at(5000L);
+            long t = at(8000L);
             try (PreviewScene s = new PreviewScene(w)) {
-                int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.END);
+                int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.NETHER);
                 statusScene(s, m, t);
                 return height;
             }
         };
     }
 
-    private static final int FEET = H - 16;
-
     private static void statusScene(PreviewScene s, MatrixStack m, long t) {
         flat();
-        // 洞窟(丸石の壁を暗く)と石の床
+        boolean far = t >= FAR;
+        long run = Math.min(t, FAR); // 離れると秒数も回転も止まる
         for (int c = 0; c < COLS; c++) {
-            for (int r = 0; r < ROWS - 1; r++) {
-                s.block(m, (c + r) % 5 == 0 ? MOSSY_COBBLE : COBBLE, c * 16, r * 16, 1);
-            }
-            s.block(m, STONE, c * 16, FEET, 1);
+            s.block(m, NETHER_BRICKS, c, 0);
         }
-        DrawableHelper.fill(m, 0, 0, W, FEET, 0x88000000);
-        boolean far = t >= 3400L;
-        // スポナーの中のゾンビ: 遅延が残り少ないほど速く回る。湧いた後は遅延が戻る。離れると止まる
-        float spin;
-        if (t < 2000L) {
-            spin = 0;
-            for (long k = 0; k < t; k += 50) {
-                int delay = (int) (64 - k / 2000.0 * 64);
-                spin += 10000.0F / (delay + 200);
+        boolean up = t < MINE_UP + MINE_MS, down = t < MINE_DOWN + MINE_MS;
+        int pillar = (int) (PILLAR_X / 16);
+        if (down) {
+            s.block(m, NETHER_BRICKS, pillar, 1);
+            crack(s, m, pillar, 1, t - MINE_DOWN);
+        }
+        if (up) {
+            s.block(m, NETHER_BRICKS, pillar, 2);
+            crack(s, m, pillar, 2, t - MINE_UP);
+        }
+        // スポナーの中のブレイズ: 残りが少ないほど速く回る。湧くと残りが戻る
+        double sec = run < SPAWN ? (SPAWN - run) / 1000.0 : 21.5 - (run - SPAWN) / 1000.0;
+        float spin = 0;
+        for (long k = 0; k < run; k += 50) {
+            long delay = k < SPAWN ? (SPAWN - k) / 50 : 430 - (k - SPAWN) / 50;
+            spin += 10000.0F / (delay + 200) * Math.min(50, run - k) / 50;
+        }
+        s.block(m, SPAWNER_TEX, SPAWNER_X, FEET - 16, 1);
+        caged(m, SPAWNER_X + 8, FEET, spin % 360);
+        s.block(m, SPAWNER_TEX, SPAWNER_X, FEET - 16, 0.45F);
+
+        int blazes = t < SPAWN ? 2 : BLAZES.length;
+        for (int i = 0; i < blazes; i++) {
+            blaze(m, BLAZES[i][0], FEET - blazeUp(i, t) * 16, t / 50.0F + i * 17);
+        }
+        if (t >= SPAWN && t < SPAWN + 900L) {
+            float[][] at = new float[4][];
+            for (int i = 0; i < 4; i++) {
+                at[i] = new float[]{BLAZES[i + 2][0], FEET - BLAZES[i + 2][1] * 16};
             }
-        } else if (!far) {
-            spin = spinAt(t, 430);
+            particles(m, t - SPAWN, SPAWNER_X + 8, FEET - 8, at);
+        }
+
+        // プレイヤー: 目の前の柱を上から掘る → 左へ走って離れる
+        float px = PLAYER_X - (float) (Math.max(0, t - LEAVE) / 1000.0 * 5.6 * 16);
+        boolean mineUp = t >= MINE_UP && up, mineDown = t >= MINE_DOWN && down;
+        MobModels.Pose pose = MobModels.pose().holdRight(PICKAXE);
+        if (t >= LEAVE) {
+            pose.walk((t - LEAVE) / 300.0);
         } else {
-            spin = spinAt(3400L, 430);
+            double look = 0.45 * PreviewScene.ease(span(t, MINE_UP + MINE_MS, MINE_DOWN)) * (1 - PreviewScene.ease(span(t, MINE_DOWN + MINE_MS, MINE_DOWN + MINE_MS + 300)));
+            pose.still().head(look).left(0)
+                    .right(mineUp || mineDown ? MobModels.swing((t - (mineUp ? MINE_UP : MINE_DOWN)) % 250 / 250.0) * 0.6 - 0.5 : -0.3);
         }
-        float bx = 88, by = FEET - 16;
-        s.block(m, SPAWNER_TEX, bx, by, 1);
-        sideMob(m, bx + 8, FEET, spin % 360);
-        s.block(m, SPAWNER_TEX, bx, by, 0.45F);
-        // プレイヤー: 2600 から左へ走って離れる
-        float px = t < 2600L ? 40 : 40 - (float) (span(t, 2600, 3600) * 56);
-        MobAuraPreviewsAccess.player(m, px, FEET, t < 2600L, t >= 2600L);
-        // 湧いたゾンビ(2 体)。プレイヤーの方を向いて腕を前に出す
-        if (t >= 2000L) {
-            MobAuraPreviewsAccess.zombie(m, 112, FEET);
-            MobAuraPreviewsAccess.zombie(m, 74, FEET);
+        if (px > -16) {
+            MobModels.biped(m, MobModels.Who.PLAYER, px, FEET, t < LEAVE, pose);
         }
-        if (t >= 2000L && t < 2900L) {
-            particles(m, t - 2000L, bx + 8, FEET - 8, new float[]{112, 74});
-        }
-        // HUD(左上): 実際のアイコン・数字・ゲージ
-        double sec = t < 2000L ? 3.2 - 3.2 * t / 2000.0 : 21.5 - (Math.min(t, 3400L) - 2000L) / 1000.0;
-        int ring = far ? 0xFF808080 : 0xFF40E060;
-        String left = String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, sec));
-        // スポナーの上の秒数
+
+        // スポナーの上の文字(高さは SpawnerRenderer と同じ、足元から 1.4 ブロック)
         m.push();
-        m.translate(bx + 8 - mc().textRenderer.getWidth(left + "s") / 4F, by - 7, 400);
+        m.translate(SPAWNER_X + 8, FEET - 1.4F * 16, 400);
         m.scale(0.5F, 0.5F, 1);
-        mc().textRenderer.draw(m, left + "s", 0, 0, ring);
+        flat();
+        SpawnerRenderer.label(m, mc().getBufferBuilders().getEntityVertexConsumers(), mc().textRenderer, sec,
+                open(t, up, down, blazes, px), SpawnerRenderer.color(!far, blazes >= 6));
         m.pop();
-        hud(m, ring, left, t >= 2000L ? 2 / 6.0 : 0);
+        flat();
+    }
+
+    private static void crack(PreviewScene s, MatrixStack m, int col, int row, long since) {
+        if (since >= 0) {
+            s.crack(m, col, row, (int) (since * 10 / MINE_MS));
+        }
+    }
+
+    /** ふわふわ浮いている高さ(ブロック)。湧いた 4 体は、湧いた所から浮き始める */
+    private static float blazeUp(int i, long t) {
+        long from = i < 2 ? 0 : SPAWN;
+        return BLAZES[i][1] + (float) (1 - Math.cos((t - from) / 1000.0 * Math.PI)) * 0.15F;
+    }
+
+    /** 今の場面の、湧ける場所の割合。床は奥まで続き、柱はスポナーと同じ列の 1 本だけ */
+    private static double open(long t, boolean up, boolean down, int blazes, float px) {
+        SpawnSpace s = new SpawnSpace();
+        s.addBody(-5, -1, -5, 6, 0, 6);
+        double pillar = (PILLAR_X - SPAWNER_X) / 16;
+        if (down) {
+            s.addBody(pillar, 0, 0, pillar + 1, 1, 1);
+        }
+        if (up) {
+            s.addBody(pillar, 1, 0, pillar + 1, 2, 1);
+        }
+        for (int i = 0; i < blazes; i++) {
+            double y = blazeUp(i, t);
+            body(s, (BLAZES[i][0] - SPAWNER_X) / 16, y, 0.5 + BLAZES[i][2]);
+        }
+        body(s, (px - SPAWNER_X) / 16, 0, 0.5);
+        return s.ratio();
+    }
+
+    /** 幅 0.6・高さ 1.8 の体(ブレイズもプレイヤーも同じ) */
+    private static void body(SpawnSpace s, double x, double y, double z) {
+        s.addBody(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3);
     }
 
     /** 湧いたときの粒子: スポナー = 煙と炎 20 個(ワールドイベント 2004)、mob = POOF 20 個(playSpawnEffects) */
-    private static void particles(MatrixStack m, long u, float sx, float sy, float[] mobs) {
+    private static void particles(MatrixStack m, long u, float sx, float sy, float[][] mobs) {
         Random r = new Random(7);
         SpriteAtlasTexture atlas = (SpriteAtlasTexture) mc().getTextureManager().getTexture(SpriteAtlasTexture.PARTICLE_ATLAS_TEX);
         flat();
@@ -693,9 +752,9 @@ final class SpawnerPreviews {
                 r.nextFloat();
             }
         }
-        for (float mx : mobs) {
+        for (float[] mob : mobs) {
             for (int i = 0; i < 20; i++) {
-                float x = mx + (r.nextFloat() - 0.5F) * 10, y = FEET - r.nextFloat() * 31;
+                float x = mob[0] + (r.nextFloat() - 0.5F) * 10, y = mob[1] - r.nextFloat() * 29;
                 int life = 400 + r.nextInt(400);
                 if (u < life) {
                     double p = u / (double) life;
@@ -717,56 +776,37 @@ final class SpawnerPreviews {
         m.pop();
     }
 
-    /** 横から見たスポナーの中のゾンビ(本物のモデル。上向き +Y で回す) */
-    private static void sideMob(MatrixStack m, float cx, float bottom, float spin) {
+    /** 横から見たスポナーの中のブレイズ(本物のモデル。上向き +Y で回す) */
+    private static void caged(MatrixStack m, float cx, float bottom, float spin) {
+        Models.BLAZE.setAngles(null, 0, 0, 0, 0, 0);
+        spawnerMob(side(m, cx, bottom, 250), 0, 0, 0, spin, Models.BLAZE, BLAZE_TEX, 0.6F, 1.8F);
+        flat();
+    }
+
+    /** 飛んでいるブレイズ(左のプレイヤーの方を向く) */
+    private static void blaze(MatrixStack m, float cx, float feet, float age) {
+        Models.BLAZE.setAngles(null, 0, 0, age, 0, 0);
+        MatrixStack ms = side(m, cx, feet, 200);
+        // LivingEntityRenderer
+        ms.multiply(Vector3f.POSITIVE_Y.getDegreesQuaternion(90));
+        ms.scale(-1, -1, 1);
+        ms.translate(0, -1.501F, 0);
+        VertexConsumerProvider.Immediate vc = mc().getBufferBuilders().getEntityVertexConsumers();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        DiffuseLighting.disableGuiDepthLighting();
+        Models.BLAZE.render(ms, vc.getBuffer(Models.BLAZE.getLayer(BLAZE_TEX)), 0xF000F0, OverlayTexture.DEFAULT_UV, 1, 1, 1, 1);
+        vc.draw();
+        flat();
+    }
+
+    /** 見本の (x, y) を原点に、上向き +Y・1 ブロック 16px にした座標 */
+    private static MatrixStack side(MatrixStack m, float x, float y, float z) {
         MatrixStack ms = new MatrixStack();
         ms.peek().getModel().loadIdentity();
         ms.peek().getModel().multiply(m.peek().getModel());
-        ms.translate(cx, bottom, 250);
+        ms.translate(x, y, z);
         ms.scale(16, -16, 16);
-        ZombieEntityModel<?> z = Models.ZOMBIE;
-        z.child = false;
-        z.riding = false;
-        z.isSneaking = false;
-        z.handSwingProgress = 0;
-        for (ModelPart p : new ModelPart[]{z.head, z.helmet, z.torso, z.leftArm, z.rightArm, z.leftLeg, z.rightLeg}) {
-            p.pitch = p.yaw = p.roll = 0;
-        }
-        z.leftArm.pitch = z.rightArm.pitch = (float) (-Math.PI / 2.25);
-        z.helmet.copyPositionAndRotation(z.head);
-        spawnerMob(ms, 0, 0, 0, spin, z, ZOMBIE_TEX, 0.6F, 1.95F);
-        flat();
+        return ms;
     }
-
-    /** 左上の HUD(IconHud と同じ部品)。シーンの座標で */
-    private static void hud(MatrixStack m, int ring, String number, double gauge) {
-        flat();
-        DrawableHelper.fill(m, 2, 2, 30, 30, 0x66000000);
-        Vector4f p = new Vector4f(8, 11, 0, 1);
-        p.transform(m.peek().getModel());
-        Vector4f q = new Vector4f(9, 11, 0, 1);
-        q.transform(m.peek().getModel());
-        float sc = q.getX() - p.getX();
-        RenderSystem.pushMatrix();
-        try {
-            RenderSystem.translatef(p.getX(), p.getY(), 500);
-            RenderSystem.scalef(sc, sc, 1);
-            PreviewScene.hudItem(new MatrixStack(), SPAWNER, 0, 0, ring, number, 0xFFFFFF, gauge, 0xFFFF8040);
-        } finally {
-            RenderSystem.popMatrix();
-        }
-        flat();
-    }
-
-    /** MobAuraPreviews の人・ゾンビを使う */
-    private static final class MobAuraPreviewsAccess {
-        static void player(MatrixStack m, float x, float feet, boolean facingRight, boolean walking) {
-            MobModels.sidePlayer(m, x, feet, facingRight, walking);
-        }
-
-        static void zombie(MatrixStack m, float x, float feet) {
-            MobModels.sideZombie(m, x, feet);
-        }
-    }
-
 }

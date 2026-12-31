@@ -6,7 +6,6 @@ import dev.acedia.mcsrpractice.analysis.AttackTracker;
 import dev.acedia.mcsrpractice.analysis.BreakTracker;
 import dev.acedia.mcsrpractice.analysis.PiglinMonitor;
 import dev.acedia.mcsrpractice.analysis.SilverfishFinder;
-import dev.acedia.mcsrpractice.analysis.SpawnerMonitor;
 import dev.acedia.mcsrpractice.config.PracticeConfig;
 import dev.acedia.mcsrpractice.record.RunRecorder;
 import dev.acedia.mcsrpractice.config.PracticeConfig.DisplayLevel;
@@ -51,7 +50,6 @@ public final class IconHud {
     private static final ItemStack BOAT = new ItemStack(Items.OAK_BOAT);
     private static final ItemStack FIRE = new ItemStack(Items.FIRE_CHARGE);
     private static final ItemStack FIST = new ItemStack(Items.WOODEN_SWORD);
-    private static final ItemStack SPAWNER = new ItemStack(Items.SPAWNER);
     private static final ItemStack GOLD = new ItemStack(Items.GOLD_INGOT);
     private static final ItemStack CLOCK = new ItemStack(Items.CLOCK);
     private static final ItemStack CHEST = new ItemStack(Items.CHEST);
@@ -508,7 +506,7 @@ public final class IconHud {
         }
     }
 
-    /** ④攻撃・⑤ブロック破壊・スポナー・交易 のアイコン。次に置く x を返す */
+    /** ④攻撃・⑤ブロック破壊・交易 のアイコン。次に置く x を返す */
     private static int drawAnalysis(MatrixStack m, MinecraftClient mc, TextRenderer tr, ClientPlayerEntity p, int x, int y) {
         // ④ 攻撃: 上 = 溜め具合(%)と、クリティカル ✦・ダッシュ攻撃 »・薙ぎ払い ☽ の印。
         // 下 = 相手までの距離(ブロック。届かなかったら赤)。
@@ -536,15 +534,6 @@ public final class IconHud {
             x -= SLOT + 4;
         } else {
             lastBreak = ItemStack.EMPTY;
-        }
-        // ⑤ スポナー: 次にスポーンを試すまで。縁 = 赤: 周りが上限で湧かない / 灰: 16ブロック外で止まっている
-        SpawnerMonitor.Snapshot sp = SpawnerMonitor.INSTANCE.current;
-        if (PracticeConfig.spawnerMode == DisplayLevel.ICON && sp != null && sp.world == ServerView.world(mc)
-                && System.currentTimeMillis() - sp.ms < 1500L) {
-            itemWithRing(mc, SPAWNER, x, y, sp.color());
-            number(m, tr, String.format(Locale.ROOT, "%.1f", sp.spawnDelay / 20.0D), x, y, 0xFFFFFF);
-            gauge(m, x, y + 17, sp.maxNearby <= 0 ? 0 : sp.nearby / (double) sp.maxNearby, 0xFFFF8040);
-            x -= SLOT + 4;
         }
         // スポナー探知: 普段は Shift+F3 の円グラフの上に出す。円グラフを閉じているときにホットバーの左にも出す設定
         if (PracticeConfig.silverfishFinder && PracticeConfig.finderStrip && !mc.options.debugProfilerEnabled) {

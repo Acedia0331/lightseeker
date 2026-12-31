@@ -43,19 +43,28 @@ public final class SpawnerRenderer {
         VertexConsumerProvider.Immediate vcp = mc.getBufferBuilders().getEntityVertexConsumers();
         RenderSystem.pushMatrix();
         RenderSystem.loadIdentity();
-        String left = String.format(Locale.ROOT, "%.1fs", s.spawnDelay / 20.0D);
-        String open = Double.isNaN(s.open) ? null : SpawnSpace.percent(s.open) + "%";
         RenderSystem.disableDepthTest(); // 透かすレイヤーは、深度テストを自分では切らない
+        label(ms, vcp, mc.textRenderer, s.spawnDelay / 20.0D, s.open, s.color());
+        RenderSystem.enableDepthTest();
+        RenderSystem.popMatrix();
+    }
+
+    /** 秒数の色: 緑 = 湧ける / 赤 = 周りが満杯で湧かない / 灰 = 遠すぎて止まっている */
+    public static int color(boolean inRange, boolean full) {
+        return !inRange ? 0xFF808080 : full ? 0xFFFF4040 : 0xFF40E060;
+    }
+
+    /** 原点を下端の中央にして描く(設定画面の見本からも使う)。open が NaN なら秒数だけ */
+    public static void label(MatrixStack ms, VertexConsumerProvider.Immediate vcp, TextRenderer tr, double seconds, double open, int color) {
+        String left = String.format(Locale.ROOT, "%.1fs", seconds);
         // 同じ束の中では描く順番が入れ替わるので、影を描き切ってから文字を描く
         for (int shadow = 1; shadow >= 0; shadow--) {
-            line(mc.textRenderer, ms, vcp, left, -8, shadow, s.color());
-            if (open != null) {
-                line(mc.textRenderer, ms, vcp, open, -18, shadow, 0xFFFFFFFF);
+            line(tr, ms, vcp, left, -8, shadow, color);
+            if (!Double.isNaN(open)) {
+                line(tr, ms, vcp, SpawnSpace.percent(open) + "%", -18, shadow, 0xFFFFFFFF);
             }
             vcp.draw();
         }
-        RenderSystem.enableDepthTest();
-        RenderSystem.popMatrix();
     }
 
     private static void line(TextRenderer tr, MatrixStack ms, VertexConsumerProvider vcp, String text, int y, int shadow, int color) {

@@ -122,10 +122,10 @@ public final class SettingDocs {
     public static final String BREAK = "ブロックが壊れるまでの残り時間をtick単位で表示します。\n"
             + "CDはブロックを壊した後のクールダウンを表します。";
     public static final String SPAWNER = "近くのスポナーの稼働状態と、次にモブが湧くまでの秒数を表示します。\n\n"
-            + "{icon:spawner_green}動いている\n"
-            + "{icon:spawner_red}周りが満杯で湧かない\n"
-            + "{icon:spawner_gray}遠すぎて止まっている\n\n"
-            + "ブレイズスポナーの上には、湧ける場所の割合も表示します。\n"
+            + "{icon:seconds_green}動いている\n"
+            + "{icon:seconds_red}周りが満杯で湧かない\n"
+            + "{icon:seconds_gray}遠すぎて止まっている\n\n"
+            + "ブレイズスポナーの上の%は、湧ける場所の割合です。\n"
             + "シングルプレイのみ対応。";
     public static final String BARTER = "交易の進み具合を表示します。\n\n"
             + "上の数字  金を眺めているピグリンの数\n"

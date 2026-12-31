@@ -50,7 +50,7 @@ public final class SpawnerMonitor {
 
         /** 緑 = 動いている / 赤 = 周りが満杯で湧かない / 灰 = 遠すぎて止まっている */
         public int color() {
-            return !playerInRange ? 0xFF808080 : nearby >= maxNearby ? 0xFFFF4040 : 0xFF40E060;
+            return SpawnerRenderer.color(playerInRange, nearby >= maxNearby);
         }
     }
 

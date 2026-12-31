@@ -2,6 +2,7 @@ package dev.acedia.mcsrpractice.gui.ui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.acedia.mcsrpractice.analysis.SilverfishFinder.Kind;
+import dev.acedia.mcsrpractice.analysis.SpawnerRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -45,7 +46,16 @@ final class DocIcons {
         }
 
         int indent() {
-            return icons.size() * INDENT;
+            return left(icons.size());
+        }
+
+        /** i 番目のアイコンの左端 */
+        int left(int i) {
+            int x = 0;
+            for (UiModel.IconPainter icon : icons.subList(0, i)) {
+                x += icon instanceof Seconds ? ((Seconds) icon).width() + INDENT - SIZE : INDENT;
+            }
+            return x;
         }
     }
 
@@ -60,12 +70,12 @@ final class DocIcons {
                 return item(Items.IRON_SWORD);
             case "golden_helmet":
                 return item(Items.GOLDEN_HELMET);
-            case "spawner_green":
-                return ringed(SPAWNER, 0xFF40E060);
-            case "spawner_red":
-                return ringed(SPAWNER, 0xFFFF4040);
-            case "spawner_gray":
-                return ringed(SPAWNER, 0xFF808080);
+            case "seconds_green":
+                return new Seconds(SpawnerRenderer.color(true, false));
+            case "seconds_red":
+                return new Seconds(SpawnerRenderer.color(true, true));
+            case "seconds_gray":
+                return new Seconds(SpawnerRenderer.color(false, false));
             // スポナーの枠の色(StateRenderer)と、対応する mob
             case "spawner_silverfish":
                 return ringed(SPAWNER, Kind.SILVERFISH.color);
@@ -101,10 +111,29 @@ final class DocIcons {
     private static final ItemStack BOOTS = new ItemStack(Items.IRON_BOOTS);
     private static final ItemStack COMPASS = new ItemStack(Items.COMPASS);
 
+    /** スポナーの上の秒数の色の見本(SpawnerRenderer と同じ色)。幅は文字の幅 */
+    private static final class Seconds implements UiModel.IconPainter {
+        private static final String TEXT = "5.0s";
+        private final int color;
+
+        Seconds(int color) {
+            this.color = color;
+        }
+
+        int width() {
+            return MinecraftClient.getInstance().textRenderer.getWidth(TEXT);
+        }
+
+        @Override
+        public void paint(net.minecraft.client.util.math.MatrixStack m, int x, int y, int s) {
+            MinecraftClient.getInstance().textRenderer.drawWithShadow(m, TEXT, x, y, color);
+        }
+    }
+
     private static final int[][] RING = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
 
     /**
-     * 色の縁取りのアイコン(スポナーの稼働状態・同期状態。ゲーム中と同じ)。IconHud.itemWithRing は 16px 用で、
+     * 色の縁取りのアイコン(スポナーの枠・同期状態。ゲーム中と同じ)。IconHud.itemWithRing は 16px 用で、
      * 深度を消すために画面の切り抜きを使い替えるので使わない。縁は 1px ずつずらした一色の形を奥(z -30)に描く
      */
     private static UiModel.IconPainter ringed(ItemStack item, int ring) {

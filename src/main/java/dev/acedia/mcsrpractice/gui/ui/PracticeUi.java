@@ -625,7 +625,7 @@ public class PracticeUi extends Screen {
             List<String> lines = wrap(row.text, asideW - 16 - row.indent());
             int blockH = Math.max(DocIcons.ROW, lines.size() * 10);
             for (int i = 0; i < row.icons.size(); i++) {
-                paintIcon(m, row.icons.get(i), ax + 8 + i * DocIcons.INDENT, ty, DocIcons.SIZE);
+                paintIcon(m, row.icons.get(i), ax + 8 + row.left(i), ty, DocIcons.SIZE);
             }
             int ly = ty;
             for (String line : lines) {
