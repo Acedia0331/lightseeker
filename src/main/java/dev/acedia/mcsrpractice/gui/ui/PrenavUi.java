@@ -131,6 +131,8 @@ final class PrenavUi {
         // 見えない豚の数を変えて全部測る(デバッグ)の代わりに、mob の総数(F3 の E: の右の数)を決める
         out.add(Row.slider("mobの総数", () -> PracticeConfig.prenavMobTotal, v -> PracticeConfig.prenavMobTotal = v,
                 0, 200, 1, v -> String.valueOf(v), SettingDocs.PRENAV_SETTINGS));
+        out.add(Row.slider("測定する周数", () -> PracticeConfig.prenavRounds, v -> PracticeConfig.prenavRounds = v,
+                1, 10, 1, v -> Lang.t("%s周", v), SettingDocs.PRENAV_ROUNDS));
         // 探索を開始する・目標を設定する と同じく、真ん中の「測定を開始する」ボタン。ワールドの中ではグレーアウト
         out.add(Row.action(() -> "測定を開始する", () -> {
             if (PrenavResults.canStart()) {
@@ -153,12 +155,14 @@ final class PrenavUi {
 
     /** 棒の行にマウスを乗せたときの説明(細かい数字) */
     private static String detail(PrenavResults.Line line) {
-        return Lang.t(
-                "%s\n画面: %s\n\n"
-                        + "blockentities  %s%%\n(3回測って %s〜%s)\n\n"
-                        + "unspecified  %s%%\n(3回測って %s〜%s)\n\n"
-                        + "2つの合計  %s%%",
-                Lang.t(line.label), Lang.t(CalibrationCase.modeLabel(PrenavResults.mode)),
-                Lang.f1(line.b[0]), Lang.f1(line.b[1]), Lang.f1(line.b[2]), Lang.f1(line.u[0]), Lang.f1(line.u[1]), Lang.f1(line.u[2]), Lang.f1(line.b[0] + line.u[0]));
+        return Lang.t("%s\n画面の状態: %s", Lang.t(line.label), Lang.t(CalibrationCase.modeLabel(PrenavResults.mode))) + "\n\n"
+                + value("blockentities", line.b, line.rounds) + "\n\n"
+                + value("unspecified", line.u, line.rounds) + "\n\n"
+                + Lang.t("合計  %s%%", Lang.f1(line.b[0] + line.u[0]));
+    }
+
+    private static String value(String name, double[] v, int rounds) {
+        String mean = name + "  " + Lang.f1(v[0]) + "%";
+        return rounds < 2 ? mean : mean + "\n" + Lang.t("(最小%s〜最大%s)", Lang.f1(v[1]), Lang.f1(v[2]));
     }
 }

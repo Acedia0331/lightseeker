@@ -21,38 +21,86 @@ final class CalibrationReport {
             for(Path p:candidates)if(Files.isRegularFile(p)){try{JsonObject r=new JsonParser().parse(new String(Files.readAllBytes(p),StandardCharsets.UTF_8)).getAsJsonObject();if(r.has("status") && r.get("status").getAsString().equals("completed"))return r;}catch(Exception e){dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Prenav previous result: "+p,e);}}
         }catch(Exception e){dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Prenav previous result",e);}return null;
     }
-    static void save(Path directory,JsonObject report,JsonObject previous)throws IOException {
+    static void save(Path directory,JsonObject report)throws IOException {
         Files.createDirectories(directory);
         String json=GSON.toJson(report);Path temporary=directory.resolve("results.json.tmp");Files.write(temporary,json.getBytes(StandardCharsets.UTF_8));Files.move(temporary,directory.resolve("results.json"),StandardCopyOption.REPLACE_EXISTING);
-        StringBuilder csv=new StringBuilder("layout,mode,B_mean,B_min,B_max,U_mean,U_min,U_max,S_mean,repetitions\n");
-        String title=escape(Lang.t("prenav基準値の測定結果"));
-        StringBuilder html=new StringBuilder("<!doctype html><html lang="+(Lang.japanese()?"ja":"en")+"><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>"+title+"</title><style>body{font:15px system-ui;margin:24px;background:#111418;color:#e8eaed}table{border-collapse:collapse;width:100%;margin:20px 0}th,td{border:1px solid #39404a;padding:8px;text-align:left}th{background:#1d252d}input,select{padding:8px;background:#1d252d;color:#e8eaed}small{color:#a8b3bd}</style><h1>"+title+"</h1>");
-        String inc=PrenavResults.incomplete(report);html.append("<p>").append(escape(PrenavResults.measuredAt(report)+(inc==null?"":"  "+inc))).append("</p><p>").append(escape(Lang.t("F3 の円グラフ(Shift+F3)の値。単位は %。3回測った平均と、3回のうち一番小さい〜一番大きい値。"))).append("</p><p>").append(escape(Lang.t("平らなワールドで測った値なので、実際の要塞では壁・チェスト・mob で変わる。測っている間は Practice の表示を止めている。"))).append("</p>");
-        if(previous!=null){boolean same=report.get("environment").equals(previous.get("environment"));html.append("<p>").append(escape(Lang.t("前回との比較: %s", Lang.t(same?"前回と同じ設定で測った":"前回と設定かPCが違うので、差は出していない")))).append("</p>");}
-        html.append("<input id=q placeholder='").append(escape(Lang.t("配置の名前で絞り込む"))).append("'> <select id=mode><option value=''>").append(escape(Lang.t("画面の状態: 全部"))).append("</option>");
-        for(int i=0;i<4;i++)html.append("<option>").append(escape(Lang.t(CalibrationCase.modeLabel(i)))).append("</option>");
-        html.append("</select><table><thead><tr><th>").append(escape(Lang.t("置いたもの"))).append("</th><th>").append(escape(Lang.t("画面の状態"))).append("</th><th>")
-                .append(escape(Lang.t("blockentities 平均 [最小–最大]"))).append("</th><th>").append(escape(Lang.t("unspecified 平均 [最小–最大]"))).append("</th><th>")
-                .append(escape(Lang.t("2つの合計"))).append("</th><th>").append(escape(Lang.t("回数"))).append("</th><th>").append(escape(Lang.t("前回との blockentities の差"))).append("</th></tr></thead><tbody>");
-        for(JsonElement e:report.getAsJsonArray("summary")){
-            JsonObject r=e.getAsJsonObject();String name=labelOf(r.get("id").getAsString(),r.get("label").getAsString()),mode=CalibrationCase.modeLabel(r.get("mode").getAsInt());
-            csv.append(r.get("id").getAsString()).append(',').append(mode);
-            for(String k:new String[]{"B","U"})for(String v:new String[]{"mean","min","max"})csv.append(',').append(r.getAsJsonObject(k).get(v).getAsDouble());
-            csv.append(',').append(r.getAsJsonObject("S").get("mean")).append(',').append(r.getAsJsonObject("B").get("repetitions")).append('\n');
-            String delta="—";
-            if(previous!=null && report.get("environment").equals(previous.get("environment")))for(JsonElement old:previous.getAsJsonArray("summary")){JsonObject p=old.getAsJsonObject();if(p.get("id").equals(r.get("id")) && p.get("mode").equals(r.get("mode")))delta=String.format(Locale.ROOT,"%+.2f pp",r.getAsJsonObject("B").get("mean").getAsDouble()-p.getAsJsonObject("B").get("mean").getAsDouble());}
-            String shownMode=Lang.t(mode);
-            html.append("<tr data-mode='").append(escape(shownMode)).append("'><td>").append(escape(Lang.t(name))).append("</td><td>").append(escape(shownMode)).append("</td><td>").append(format(r,"B")).append("</td><td>").append(format(r,"U")).append("</td><td>").append(String.format(Locale.ROOT,"%.2f",r.getAsJsonObject("S").get("mean").getAsDouble())).append("</td><td>").append(r.getAsJsonObject("B").get("repetitions").getAsInt()).append("</td><td>").append(delta).append("</td></tr>");
-        }
-        html.append("</tbody></table><h2>").append(escape(Lang.t("測った環境"))).append("</h2><pre>").append(escape(GSON.toJson(report.get("environment")))).append("</pre><script>const q=document.getElementById('q'),m=document.getElementById('mode');function filter(){for(const r of document.querySelectorAll('tbody tr'))r.hidden=!(r.textContent.toLowerCase().includes(q.value.toLowerCase())&&(!m.value||r.dataset.mode===m.value));}q.oninput=filter;m.onchange=filter;</script></html>");
-        Files.write(directory.resolve("report.csv"),csv.toString().getBytes(StandardCharsets.UTF_8));Files.write(directory.resolve("report.html"),html.toString().getBytes(StandardCharsets.UTF_8));
+        Files.write(directory.resolve("report.csv"),csv(report).getBytes(StandardCharsets.UTF_8));
+        writeHtml(directory,report);
     }
+
+    static void writeHtml(Path directory, JsonObject report) throws IOException {
+        Files.write(directory.resolve("report.html"), html(report).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 表のデータ。行はゲーム内と同じ順(画面の状態 → 配置) */
+    static String csv(JsonObject report) {
+        StringBuilder out = new StringBuilder("layout,mode,B_mean,B_min,B_max,U_mean,U_min,U_max,S_mean,repetitions\n");
+        for (int m = 0; m < 4; m++) {
+            for (PrenavResults.Line line : PrenavResults.lines(report, m)) {
+                out.append(line.id).append(',').append(CalibrationCase.modeLabel(m));
+                for (double[] v : new double[][]{line.b, line.u}) {
+                    out.append(',').append(v[0]).append(',').append(v[1]).append(',').append(v[2]);
+                }
+                out.append(',').append(line.b[0] + line.u[0]).append(',').append(line.rounds).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    private static final String STYLE = "body{font:15px system-ui,sans-serif;margin:32px auto;max-width:960px;padding:0 24px;background:#111418;color:#e8eaed}"
+            + "h1{margin:0 0 8px}p{margin:4px 0;color:#9aa3ae}.note{margin:16px 0;color:#e8eaed}"
+            + "nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:24px 0 16px}nav span{color:#9aa3ae}"
+            + "button{font:inherit;padding:6px 14px;border:1px solid #2a3038;border-radius:6px;background:#171b21;color:#9aa3ae;cursor:pointer}"
+            + "button[aria-pressed=true]{border-color:#3fc8d8;color:#e8eaed}"
+            + "table{border-collapse:collapse;width:100%}th,td{padding:6px 12px;text-align:left;border-bottom:1px solid #2a3038;font-variant-numeric:tabular-nums}"
+            + "thead th{color:#9aa3ae;font-weight:normal}tbody th{padding-top:20px;color:#3fc8d8;font-weight:normal}"
+            + "td:first-child{padding-left:28px}small{margin-left:10px;color:#6b7480;font-size:inherit}";
+
+    /** 結果の表。並びはゲーム内と同じ: 画面の状態を選ぶ → スポナーごとの見出し → 配置 */
+    static String html(JsonObject report) {
+        String title = text("prenav基準値");
+        boolean ranges = PrenavResults.rounds(PrenavResults.allLines(report)) > 1;
+        StringBuilder out = new StringBuilder("<!doctype html><html lang=").append(Lang.japanese() ? "ja" : "en")
+                .append("><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>").append(title)
+                .append("</title><style>").append(STYLE).append("</style><h1>").append(title).append("</h1>")
+                .append("<p>").append(escape(PrenavResults.environment(report))).append("</p>")
+                .append("<p>").append(escape(PrenavResults.measured(report))).append("</p>")
+                .append("<p class=note>").append(text(ranges ? "円グラフの割合(%)の平均です。薄い数字は最小〜最大です。" : "円グラフの割合(%)です。"))
+                .append("<br>").append(text("計測用のワールドでの測定値のため、実際の要塞では値が変わります。")).append("</p>")
+                .append("<nav><span>").append(text("画面の状態")).append("</span>");
+        for (int m = 0; m < 4; m++) {
+            out.append("<button aria-pressed=").append(m == 0).append('>').append(text(CalibrationCase.modeLabel(m))).append("</button>");
+        }
+        out.append("</nav>");
+        for (int m = 0; m < 4; m++) {
+            out.append("<table").append(m == 0 ? "" : " hidden").append("><thead><tr><th></th><th>blockentities</th><th>unspecified</th><th>")
+                    .append(text("合計")).append("</th></tr></thead><tbody>");
+            String group = null;
+            for (PrenavResults.Line line : PrenavResults.lines(report, m)) {
+                if (!line.group.equals(group)) {
+                    group = line.group;
+                    out.append("<tr><th colspan=4>").append(text(group)).append("</th></tr>");
+                }
+                out.append("<tr><td>").append(text(line.item)).append("</td>").append(cell(line.b, line.rounds)).append(cell(line.u, line.rounds))
+                        .append("<td>").append(Lang.f1(line.b[0] + line.u[0])).append("</td></tr>");
+            }
+            out.append("</tbody></table>");
+        }
+        return out.append("<script>const b=[...document.querySelectorAll('button')],t=document.querySelectorAll('table');"
+                + "b.forEach((e,i)=>e.onclick=()=>{b.forEach((x,j)=>x.setAttribute('aria-pressed',i===j));t.forEach((x,j)=>x.hidden=i!==j);});</script></html>").toString();
+    }
+
+    private static String cell(double[] v, int rounds) {
+        return "<td>" + Lang.f1(v[0]) + (rounds < 2 ? "" : "<small>" + Lang.f1(v[1]) + "〜" + Lang.f1(v[2]) + "</small>") + "</td>";
+    }
+
+    private static String text(String s) {
+        return escape(Lang.t(s));
+    }
+
     static void frames(Path directory,String name,JsonArray data)throws IOException {
         Path path=directory.resolve("frames");Files.createDirectories(path);
         try(Writer w=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(path.resolve(name+".json.gz"))),StandardCharsets.UTF_8)){GSON.toJson(data,w);}
     }
-    static String format(JsonObject r,String metric){JsonObject v=r.getAsJsonObject(metric);return String.format(Locale.ROOT,"%.2f [%.2f–%.2f]",v.get("mean").getAsDouble(),v.get("min").getAsDouble(),v.get("max").getAsDouble());}
-    /** 今の名前(古い結果も同じ名前で出す) */
-    private static String labelOf(String id,String fallback){for(CalibrationCase c:CalibrationCase.all())if(c.id.equals(id))return c.label;return fallback;}
     private static String escape(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
 }

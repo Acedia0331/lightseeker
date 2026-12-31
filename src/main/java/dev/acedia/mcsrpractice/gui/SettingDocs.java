@@ -168,6 +168,8 @@ public final class SettingDocs {
             + "豚が多いほど、円グラフの割合が変わります。";
     public static final String PRENAV_SETTINGS = "自動測定に用いる設定値です。\n"
             + "普段のprenavの時と同じ値にして下さい。";
+    public static final String PRENAV_ROUNDS = "すべての項目を測定する回数です。\n"
+            + "多いほど平均が安定しますが、時間も長くなります。";
     public static final String PRENAV_START = "測定用のワールドを作り、自動で測定します。\n"
             + "終了後はこの画面に戻ります。\n"
             + "測定中はマウスやキーに触れないでください。\n"
@@ -183,8 +185,7 @@ public final class SettingDocs {
             + "ブロックに照準を合わせると、unspecifiedの値が大きく下がります。\n"
             + "スポナーがある場合、F3+Bでblockentitiesの値が大きく上がります。";
     public static final String PRENAV_IMAGE = "結果を1枚の画像に保存して開きます。";
-    public static final String PRENAV_REPORT = "すべての数値を表で確認できます。\n"
-            + "前回と同じ設定なら、前回との差も表示します。";
+    public static final String PRENAV_REPORT = "すべての数値を表で確認できます。";
     public static final String PRENAV_FOLDER = "画像・表・測定値が入ったフォルダを開きます。";
 
     public static final String SILVERFISH_BOX = "プレイヤーの近くのスポナーを枠で囲んで表示します。\n\n"

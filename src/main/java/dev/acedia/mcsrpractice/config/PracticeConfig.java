@@ -187,6 +187,8 @@ public final class PracticeConfig {
     public static int prenavFps = 0;
     /** 測るときの mob の総数(F3 の E: の右の数。0 = 合わせない)。足りない分は見えない豚で埋める */
     public static int prenavMobTotal = 70;
+    /** 測定する周数(すべての項目を測定する回数) */
+    public static int prenavRounds = 3;
 
     // --- ミッション。ミッションの中身と進み具合は mcsrpractice/missions.properties
     public static boolean missionHud = true;
@@ -389,6 +391,7 @@ public final class PracticeConfig {
         prenavEd = intProp(p, "prenav.entityDistance", prenavEd, 0, 500);
         prenavFps = intProp(p, "prenav.maxFps", prenavFps, 0, 260);
         prenavMobTotal = intProp(p, "prenav.mobTotal", prenavMobTotal, 0, 200);
+        prenavRounds = intProp(p, "prenav.rounds", prenavRounds, 1, 10);
         missionHud = Boolean.parseBoolean(p.getProperty("mission.hud", String.valueOf(missionHud)));
         lavaOpacity = intProp(p, "lava.opacityPct", lavaOpacity, 0, 100);
         lavaFog = intProp(p, "lava.fogPct", lavaFog, 0, 100);
@@ -529,6 +532,7 @@ public final class PracticeConfig {
         p.setProperty("prenav.entityDistance", String.valueOf(prenavEd));
         p.setProperty("prenav.maxFps", String.valueOf(prenavFps));
         p.setProperty("prenav.mobTotal", String.valueOf(prenavMobTotal));
+        p.setProperty("prenav.rounds", String.valueOf(prenavRounds));
         p.setProperty("mission.hud", String.valueOf(missionHud));
         p.setProperty("lava.opacityPct", String.valueOf(lavaOpacity));
         p.setProperty("lava.fogPct", String.valueOf(lavaFog));

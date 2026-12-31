@@ -45,7 +45,7 @@ public final class PrenavCalibration {
     private final List<BlockPos> placed=new ArrayList<>();
     private final Map<String,Long> previousTimes=new HashMap<>();
     private JsonArray rows,frames;
-    private JsonObject environment,previous,report;
+    private JsonObject environment,report;
     private Path directory;
     private CalibrationSettings settings;
     private CalibrationRequest request;
@@ -62,7 +62,8 @@ public final class PrenavCalibration {
     private int rd,fps,width,height;
     private boolean vsync;
     private final boolean testShort=Boolean.getBoolean("mcsr.prenav.testShort");
-    private int repetitions(){return testShort?1:3;}
+    /** 測定する周数。測り始めたときの値のまま */
+    private int repetitions(){return request==null?1:request.rounds;}
     public static boolean isActive(){return INSTANCE.active;}
     public void cancel(){cancelRequested=true;}
     public JsonObject result(){return report;}
@@ -74,18 +75,17 @@ public final class PrenavCalibration {
         finishing=false;
         worldName=null;levelName=null;worldCreated=false;
         // Start always creates an independent run; a partial report is never imported.
-        rows=new JsonArray();frames=new JsonArray();cases=new ArrayList<>();report=null;environment=null;previous=null;directory=null;settings=null;request=null;guard=null;
+        rows=new JsonArray();frames=new JsonArray();cases=new ArrayList<>();report=null;environment=null;directory=null;settings=null;request=null;guard=null;
         configured=false;setupDone=false;setupError=null;cancelRequested=false;measuring=false;suspended=false;server=null;repeat=0;index=-1;discarded=0;lastVisits=-1;
         previousTimes.clear();placed.clear();started=System.currentTimeMillis();
         try {
-            previous=CalibrationReport.latest();
             String token=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))+"-"+UUID.randomUUID().toString().substring(0,8);
             directory=CalibrationReport.root().resolve(token);Files.createDirectories(directory);
             rows=new JsonArray();frames=new JsonArray();environment=null;report=null;
             settings=new CalibrationSettings();settings.capture(mc);
             PrenavResults.ensureMeasureSettings();request=new CalibrationRequest(kind,pigSweep);
             wantFov=request.fov;wantRd=request.rd;wantEd=request.ed/100.0;wantFps=request.fps;wantMobs=request.mobs;
-            cases=new ArrayList<>(CalibrationCase.suite(kind,pigSweep));if(wantMobs>0)cases.removeIf(cc->cc.hidden>0);limitMs=pigSweep?CalibrationCase.PIG_COUNTS.length*45*60*1000L:(long)(45*60*1000L*Math.max(1.0,cases.size()/88.0)); // 88項目まで45分。項目が多ければその分のばす
+            cases=new ArrayList<>(CalibrationCase.suite(kind,pigSweep));if(wantMobs>0)cases.removeIf(cc->cc.hidden>0);limitMs=pigSweep?CalibrationCase.PIG_COUNTS.length*45*60*1000L:(long)(45*60*1000L*Math.max(1.0,cases.size()/88.0));limitMs=(long)(limitMs*Math.max(1.0,repetitions()/3.0)); // 88項目・3周まで45分。項目や周数が多ければその分のばす
             shuffleSeed=System.nanoTime();Collections.shuffle(cases,new Random(shuffleSeed));
             // フォルダ名は lightseeker-prenav-日時、表示名は「prenav測定 日時」。測定が終わったらワールドは消す
             worldName=net.minecraft.util.FileNameUtil.getNextUniqueName(mc.getLevelStorage().getSavesDirectory(),"lightseeker-prenav-"+LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")),"");
@@ -236,10 +236,10 @@ public final class PrenavCalibration {
     }
     private JsonObject captureEnvironment(MinecraftClient mc){
         JsonObject e=new JsonObject();e.addProperty("minecraft","1.16.1");e.addProperty("java",System.getProperty("java.version"));e.addProperty("os",System.getProperty("os.name"));e.addProperty("cpu",com.mojang.blaze3d.platform.GlDebugInfo.getCpuInfo());e.addProperty("gpu",GL11.glGetString(GL11.GL_RENDERER));e.addProperty("driver",GL11.glGetString(GL11.GL_VERSION));e.addProperty("width",width);e.addProperty("height",height);e.addProperty("maximized",GLFW.glfwGetWindowAttrib(mc.getWindow().getHandle(),GLFW.GLFW_MAXIMIZED)==GLFW.GLFW_TRUE);e.addProperty("decorated",GLFW.glfwGetWindowAttrib(mc.getWindow().getHandle(),GLFW.GLFW_DECORATED)==GLFW.GLFW_TRUE);e.addProperty("fullscreen",mc.getWindow().isFullscreen());e.addProperty("fov",fov);e.addProperty("render_distance",rd);e.addProperty("entity_distance",ed);e.addProperty("fps_limit",fps);e.addProperty("vsync",vsync);e.addProperty("heap_max",Runtime.getRuntime().maxMemory());e.add("resource_packs",new Gson().toJsonTree(mc.options.resourcePacks));e.addProperty("practice_hooks","suppressed during calibration");
-        e.addProperty("protocol",testShort?"development_short":"three_repeats_1.5s_sample");List<String> mods=new ArrayList<>();FabricLoader.getInstance().getAllMods().forEach(m->mods.add(m.getMetadata().getId()+":"+m.getMetadata().getVersion().getFriendlyString()));Collections.sort(mods);e.add("mods",new Gson().toJsonTree(mods));return e;
+        e.addProperty("protocol",testShort?"development_short":repetitions()+"_repeats_1.5s_sample");List<String> mods=new ArrayList<>();FabricLoader.getInstance().getAllMods().forEach(m->mods.add(m.getMetadata().getId()+":"+m.getMetadata().getVersion().getFriendlyString()));Collections.sort(mods);e.add("mods",new Gson().toJsonTree(mods));return e;
     }
     private void save(String status,String error)throws Exception {
-        JsonObject r=new JsonObject();r.addProperty("schema_version",1);r.addProperty("created_at",directory.getFileName().toString());r.addProperty("status",status);r.addProperty("protocol",testShort?"development_short":"three_repeats_1.5s_sample");r.addProperty("world",worldName);r.addProperty("result_directory",directory.toAbsolutePath().toString());r.add("environment",environment==null?new JsonObject():environment);r.addProperty("shuffle_seed",shuffleSeed);r.addProperty("expected_cases",cases==null?0:cases.size()*repetitions());r.addProperty("completed_cases",rows==null?0:rows.size());r.addProperty("current_case",CalibrationProgress.number(rows==null?0:rows.size(),cases==null?0:cases.size()*repetitions(),!"completed".equals(status)));if(request!=null)r.add("requested_settings",request.json());r.addProperty("discarded_attempts",discarded);r.addProperty("elapsed_ms",System.currentTimeMillis()-started);r.addProperty("error",error);r.add("cases",rows==null?new JsonArray():rows);r.add("summary",CalibrationStats.summarize(rows==null?new JsonArray():rows));report=r;CalibrationReport.save(directory,r,previous);
+        JsonObject r=new JsonObject();r.addProperty("schema_version",1);r.addProperty("created_at",directory.getFileName().toString());r.addProperty("status",status);r.addProperty("protocol",testShort?"development_short":repetitions()+"_repeats_1.5s_sample");r.addProperty("world",worldName);r.addProperty("result_directory",directory.toAbsolutePath().toString());r.add("environment",environment==null?new JsonObject():environment);r.addProperty("shuffle_seed",shuffleSeed);r.addProperty("expected_cases",cases==null?0:cases.size()*repetitions());r.addProperty("completed_cases",rows==null?0:rows.size());r.addProperty("current_case",CalibrationProgress.number(rows==null?0:rows.size(),cases==null?0:cases.size()*repetitions(),!"completed".equals(status)));if(request!=null)r.add("requested_settings",request.json());r.addProperty("discarded_attempts",discarded);r.addProperty("elapsed_ms",System.currentTimeMillis()-started);r.addProperty("error",error);r.add("cases",rows==null?new JsonArray():rows);r.add("summary",CalibrationStats.summarize(rows==null?new JsonArray():rows));report=r;CalibrationReport.save(directory,r);
     }
     private void finish(MinecraftClient mc,String status,String error) {
         if(finishing)return;finishing=true;
@@ -250,7 +250,7 @@ public final class PrenavCalibration {
             deleteWorld(mc);
         }catch(Throwable e){error=(error==null?"":error+"; ")+e;status="failed";}
         hideChat(mc,false);
-        try {if(settings!=null)settings.restore(mc);active=false;if(directory!=null){save(status,error);report.addProperty("runtime_settings_restored",settings==null || settings.restored(mc));CalibrationReport.save(directory,report,previous);}}
+        try {if(settings!=null)settings.restore(mc);active=false;if(directory!=null){save(status,error);report.addProperty("runtime_settings_restored",settings==null || settings.restored(mc));CalibrationReport.save(directory,report);}}
         catch(Throwable e){active=false;dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.error("Prenav cleanup",e);}
         // 結果は設定画面の Spawner ESP の「prenav基準値の自動測定」に出す
         PrenavResults.set(report);

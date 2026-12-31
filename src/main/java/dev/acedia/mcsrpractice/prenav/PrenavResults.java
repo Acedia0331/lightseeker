@@ -113,14 +113,17 @@ public final class PrenavResults {
         public final String item;
         public final double[] b;
         public final double[] u;
+        /** 測れた回数。1 なら最小と最大は出さない */
+        public final int rounds;
 
-        Line(String id, String label, String group, String item, double[] b, double[] u) {
+        Line(String id, String label, String group, String item, double[] b, double[] u, int rounds) {
             this.id = id;
             this.label = label;
             this.group = group;
             this.item = item;
             this.b = b;
             this.u = u;
+            this.rounds = rounds;
         }
     }
 
@@ -144,14 +147,14 @@ public final class PrenavResults {
         for (CalibrationCase c : cases.values()) {
             JsonObject r = byId.get(c.id);
             if (r != null) {
-                out.add(new Line(c.id, c.label, c.group, c.item, triple(r, "B"), triple(r, "U")));
+                out.add(new Line(c.id, c.label, c.group, c.item, triple(r, "B"), triple(r, "U"), rounds(r)));
                 done.add(c.id);
             }
         }
         for (Map.Entry<String, JsonObject> e : byId.entrySet()) {
             if (!done.contains(e.getKey())) {
                 String label = e.getValue().get("label").getAsString();
-                out.add(new Line(e.getKey(), label, "そのほか", label, triple(e.getValue(), "B"), triple(e.getValue(), "U")));
+                out.add(new Line(e.getKey(), label, "そのほか", label, triple(e.getValue(), "B"), triple(e.getValue(), "U"), rounds(e.getValue())));
             }
         }
         return out;
@@ -173,6 +176,35 @@ public final class PrenavResults {
         JsonObject v = r.getAsJsonObject(key);
         return new double[]{v.get("mean").getAsDouble(), v.get("min").getAsDouble(), v.get("max").getAsDouble()};
     }
+
+    private static int rounds(JsonObject r) {
+        return r.getAsJsonObject("B").get("repetitions").getAsInt();
+    }
+
+    /** 測れた周数(項目の中で一番多い回数) */
+    static int rounds(List<Line> lines) {
+        int n = 0;
+        for (Line line : lines) {
+            n = Math.max(n, line.rounds);
+        }
+        return n;
+    }
+
+    static List<Line> allLines(JsonObject report) {
+        List<Line> out = new ArrayList<>();
+        for (int m = 0; m < 4; m++) {
+            out.addAll(lines(report, m));
+        }
+        return out;
+    }
+
+    /** 画像とブラウザに出す「11/29 13:22 に測定 ・ 3周」。最後まで測れなかったときは、周数の代わりにそのことを書く */
+    static String measured(JsonObject r) {
+        String inc = incomplete(r);
+        return measuredAt(r) + SEPARATOR + (inc == null ? Lang.t("%s周", rounds(allLines(r))) : inc);
+    }
+
+    static final String SEPARATOR = "  ・  ";
 
     /** いつ測ったか(「10/10 9:32 に測定」)。結果の一番下に小さく出す */
     public static String measuredAt(JsonObject r) {
@@ -225,7 +257,13 @@ public final class PrenavResults {
     public static void openReport() {
         JsonObject r = latest();
         if (r != null) {
-            Util.getOperatingSystem().open(folderOf(r).resolve("report.html").toFile());
+            Path dir = folderOf(r);
+            try {
+                CalibrationReport.writeHtml(dir, r); // 前の版で測った結果も、今の並びと文章で出す
+            } catch (Exception e) {
+                dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Prenav report", e);
+            }
+            Util.getOperatingSystem().open(dir.resolve("report.html").toFile());
         }
     }
 
@@ -321,15 +359,14 @@ public final class PrenavResults {
         g.setColor(MUTED);
         g.drawString(environment(r), pad, pad + 66);
         g.setColor(DIM);
-        String inc = incomplete(r);
-        g.drawString(measuredAt(r) + (inc == null ? "" : "  " + inc), pad, pad + 94);
+        g.drawString(measured(r), pad, pad + 94);
 
         // 凡例(右上)
         int lx = w - pad - 470;
         legend(g, lx, pad + 24, B_COLOR, "blockentities");
         legend(g, lx + 230, pad + 24, U_COLOR, "unspecified");
         g.setColor(DIM);
-        g.drawString(Lang.t("棒 = 3回の平均(%)　濃い部分 = ばらつき"), lx, pad + 66);
+        g.drawString(Lang.t(rounds(allLines(r)) > 1 ? "棒は平均(%)、濃い部分は最小〜最大です。" : "棒は割合(%)です。"), lx, pad + 66);
 
         for (int m = 0; m < 4; m++) {
             int px = pad + (m % 2) * (colW + gap);
@@ -343,7 +380,7 @@ public final class PrenavResults {
             modeGlyph(g, m, px + 20, py + 16, 28);
             g.setFont(mid);
             g.setColor(TEXT);
-            g.drawString(Lang.t("画面: %s", Lang.t(CalibrationCase.modeLabel(m))), px + 58, py + 40);
+            g.drawString(Lang.t("画面の状態: %s", Lang.t(CalibrationCase.modeLabel(m))), px + 58, py + 40);
             g.setFont(small);
             g.setColor(DIM);
             int labelW = 270;
@@ -366,8 +403,8 @@ public final class PrenavResults {
                 g.setColor(TEXT);
                 icon(g, icons.get(CalibrationCase.baseId(line.id)), line.id, px + 36, y + 3, 24);
                 g.drawString(fit(g, Lang.t(line.item), labelW - 52), px + 66, y + 24);
-                bar(g, px + 20 + labelW, y + 8, col - 16, line.b, B_COLOR);
-                bar(g, px + 20 + labelW + col, y + 8, col - 16, line.u, U_COLOR);
+                bar(g, px + 20 + labelW, y + 8, col - 16, line.b, line.rounds, B_COLOR);
+                bar(g, px + 20 + labelW + col, y + 8, col - 16, line.u, line.rounds, U_COLOR);
                 y += rowH;
             }
         }
@@ -426,8 +463,8 @@ public final class PrenavResults {
         }
     }
 
-    /** 棒(0〜100%)と、右に「平均  最小〜最大」 */
-    private static void bar(Graphics2D g, int x, int y, int w, double[] v, Color c) {
+    /** 棒(0〜100%)と、右に「平均  最小〜最大」。1回だけなら平均の数字だけ */
+    private static void bar(Graphics2D g, int x, int y, int w, double[] v, int rounds, Color c) {
         FontMetrics fm = g.getFontMetrics();
         int numW = fm.stringWidth("00.0") + 10 + fm.stringWidth("00.0〜00.0") + 8;
         int bw = Math.max(60, w - numW);
@@ -445,6 +482,9 @@ public final class PrenavResults {
         g.setColor(TEXT);
         String meanText = String.format(Locale.ROOT, "%.1f", v[0]);
         g.drawString(meanText, x + bw + 10, y + 14);
+        if (rounds < 2) {
+            return;
+        }
         g.setColor(DIM);
         g.drawString(String.format(Locale.ROOT, "%.1f〜%.1f", v[1], v[2]), x + bw + 10 + fm.stringWidth("00.0") + 10, y + 14);
     }
@@ -457,7 +497,7 @@ public final class PrenavResults {
     }
 
     /** 測った環境の一行(PC と描画設定) */
-    private static String environment(JsonObject r) {
+    static String environment(JsonObject r) {
         JsonObject e = r.has("environment") ? r.getAsJsonObject("environment") : new JsonObject();
         List<String> parts = new ArrayList<>();
         if (e.has("gpu")) {
@@ -477,7 +517,11 @@ public final class PrenavResults {
             int fps = e.get("fps_limit").getAsInt();
             parts.add(Lang.t("最大フレームレート %s", fps >= 260 ? Lang.t("無制限") : String.valueOf(fps)));
         }
-        return String.join("  ・  ", parts);
+        JsonObject request = e.has("measurement_request") ? e.getAsJsonObject("measurement_request") : new JsonObject();
+        if (request.has("mob_total") && request.get("mob_total").getAsInt() > 0) {
+            parts.add(Lang.t("mobの総数 %s", request.get("mob_total").getAsInt()));
+        }
+        return String.join(SEPARATOR, parts);
     }
 
     private static String fit(Graphics2D g, String s, int w) {
