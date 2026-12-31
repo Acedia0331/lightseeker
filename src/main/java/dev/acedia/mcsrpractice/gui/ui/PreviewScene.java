@@ -178,6 +178,10 @@ final class PreviewScene implements AutoCloseable {
                     4, (float) (1 - t), 0xFFFFFF);
         }
     }
+    /** 死んで倒れる角度(LivingEntityRenderer: sqrt((死んでからの tick - 1) / 20 * 1.6) * 90、最大 90)。20 tick で消える */
+    static double deathTilt(double deadTicks) {
+        return Math.min(1, Math.sqrt(Math.max(0, (deadTicks - 1) / 20 * 1.6))) * 90;
+    }
     /** 死んだ mob が消えるときの煙(poof。explosion の絵を小さく) */
     void poof(MatrixStack m, float cx, float cy, double t) {
         if (t < 0 || t >= 1) return;

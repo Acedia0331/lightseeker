@@ -42,87 +42,77 @@ final class MobAuraPreviews {
     private MobAuraPreviews() {
     }
 
+    // ------------------------------------------------------------ ゾンビを殴る動き(残り体力・無敵時間で同じ)
+
+    /** 歩き始める位置・殴る位置(px)と、殴られて下がる長さ */
+    private static final float ZOMBIE_START = 122, ZOMBIE_REACH = 62, PUSH = 7;
+    /** 右から歩いてきて、最初に殴られる時刻(ms) */
+    private static final long ZOMBIE_HIT = (long) ((ZOMBIE_START - ZOMBIE_REACH) / 16.0 / ZOMBIE_SPEED * 1000);
+
+    private static float zombieWalkX(long t) {
+        return (float) (ZOMBIE_START - t / 1000.0 * ZOMBIE_SPEED * 16);
+    }
+
+    private static float pushed(long t, long hit) {
+        return (float) (ease(span(t, hit, hit + 250)) * PUSH);
+    }
+
+    /** hit に当たる腕の角度 */
+    private static double punch(long t, long hit) {
+        return t >= hit - 90 && t < hit + 90 ? swing(span(t, hit - 90, hit + 90)) : 0;
+    }
+
     // ------------------------------------------------------------ 残り体力の表示
+
+    /** 鉄の剣(攻撃力 6)が、防御力 2 のゾンビに与えるダメージ */
+    private static final double SWORD_DAMAGE = 6 * (1 - 0.4 / 25);
+    /** 殴る回数と間隔(ms)。倒れてから 1 秒で消える */
+    private static final int HITS = 4;
+    private static final long HIT_EVERY = 800, LAST_HIT = ZOMBIE_HIT + (HITS - 1) * HIT_EVERY, GONE = LAST_HIT + 1000;
 
     static Preview health() {
         return (dh, m, x, y, w) -> {
-            long t = at(HealthFight.TICKS.size() * 50L);
+            long t = at(GONE + 800);
             try (PreviewScene s = new PreviewScene(w)) {
                 int height = s.window(m, x, y, COLS, ROWS, PreviewScene.Sky.OVERWORLD);
-                ground(s, m, GRASS, COLS, H);
-                healthScene(m, t / 50.0);
+                healthScene(s, m, t);
                 return height;
             }
         };
     }
 
-    private static void healthScene(MatrixStack m, double tick) {
-        int i = (int) tick;
-        double f = tick - i;
-        double[] a = HealthFight.TICKS.get(i), b = HealthFight.TICKS.get(Math.min(i + 1, HealthFight.TICKS.size() - 1));
-        double sinceHit = a[4] + f;
-        double step = (b[0] - a[0]) * 20;
-        biped(m, Who.PLAYER, (float) (lerp(f, a[0], b[0]) * 16), FEET, true, (step > 0 ? pose().walk(sinceHit / 20.0 * step / 1.6) : pose().still())
-                .right(sinceHit < 6 ? swing(sinceHit / 6.0) : 0).left(0).holdRight(IRON_SWORD));
-        if (a[5] >= 20) {
-            return; // 倒れて消えた
+    /** 無敵時間の表示と同じ動きで 4 回殴って倒す。倒れ方はクイックセーブ&クイックロードの見本と同じ */
+    private static void healthScene(PreviewScene s, MatrixStack m, long t) {
+        ground(s, m, GRASS, COLS, H);
+        int hits = t < ZOMBIE_HIT ? 0 : (int) Math.min(HITS, (t - ZOMBIE_HIT) / HIT_EVERY + 1);
+        long last = ZOMBIE_HIT + (hits - 1) * HIT_EVERY, next = last + HIT_EVERY;
+        float zx = hits == 0 ? zombieWalkX(t) : ZOMBIE_REACH + pushed(t, last);
+        // 押された分を歩いて戻ったところで、次の一撃
+        double back = PUSH / ZOMBIE_SPEED / 16 * 1000;
+        boolean walking = hits == 0 || hits < HITS && t > next - back;
+        if (hits > 0 && walking) {
+            zx -= (float) ((t - next + back) / back * PUSH);
         }
-        float zx = (float) (lerp(f, a[1], b[1]) * 16), feet = (float) (FEET - lerp(f, a[2], b[2]) * 16);
-        double arms = -Math.PI / 1.5;
-        Pose p = (a[2] > 0 || a[5] >= 0 ? pose().still() : pose().walk(tick / 20.0 * ZOMBIE_SPEED / 1.6)).right(arms).left(arms);
-        if (a[5] >= 0) {
-            p.fall(90 * Math.min(1, Math.sqrt(Math.max(0, a[5] + f - 1) / 20.0 * 1.6)));
+        biped(m, Who.PLAYER, 38, FEET, true, pose().still().right(hits == 0 || t - last >= 90 && hits < HITS ? punch(t, next) : punch(t, last))
+                .left(0).holdRight(IRON_SWORD));
+        boolean dead = hits == HITS;
+        if (t < GONE) {
+            double arms = -Math.PI / 1.5;
+            biped(m, Who.ZOMBIE, zx, FEET, false, (walking ? pose().walk(t / 1000.0 * ZOMBIE_SPEED / 1.6) : pose().still())
+                    .right(arms).left(arms).hurt(hits > 0 && (dead || t - last < 500))
+                    .tilt(dead ? PreviewScene.deathTilt((t - last) / 50.0) : 0));
         }
-        biped(m, Who.ZOMBIE, zx, feet, false, p.hurt(sinceHit < 10 || a[5] >= 0));
-        if (a[3] > 0 && a[3] < 20) {
+        s.poof(m, zx + 14, FEET - 6, (t - GONE) / 500.0);
+        if (hits > 0 && !dead) {
             m.push();
-            m.translate(zx, feet - 34, 300);
+            m.translate(zx, FEET - 34, 300);
             VertexConsumerProvider.Immediate v = mc().getBufferBuilders().getEntityVertexConsumers();
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true); // 縁と中身の前後は深度で決まる
-            MobHealthRenderer.label(m, v, mc().textRenderer, (float) a[3]);
+            MobHealthRenderer.label(m, v, mc().textRenderer, (float) (20 - hits * SWORD_DAMAGE));
             v.draw();
             m.pop();
             flat();
-        }
-    }
-
-    /** 鉄の剣でゾンビを倒すまで。ダメージ・攻撃の間隔・ノックバック・重力はゲームと同じ値で 1 tick ずつ進める */
-    private static final class HealthFight {
-        /** {プレイヤーの x, ゾンビの x, ゾンビの高さ, 体力, 殴ってからの tick, 倒れてからの tick(-1 = 生きている)}。長さはブロック */
-        static final java.util.List<double[]> TICKS = new java.util.ArrayList<>();
-        /** 鉄の剣 6。ゾンビの防御力 2 で 1.6% 減る */
-        private static final double DAMAGE = 6 * (1 - 0.4 / 25);
-        /** 攻撃速度 1.6 が溜まりきる tick と、手が届く距離(目から 3 ブロック + 体の幅の半分) */
-        private static final int CHARGE = 13;
-        private static final double REACH = 3.2;
-
-        static {
-            double px = 0.6, zx = 6.0, zy = 0, vx = 0, vy = 0, health = 20;
-            int hit = 100, dead = -1;
-            while (dead < 26) {
-                if (dead < 0 && hit >= CHARGE && zx - px <= REACH) {
-                    health = Math.max(0, health - DAMAGE);
-                    hit = 0;
-                    vx = vx / 2 + 0.4;
-                    vy = 0.4;
-                    dead = health > 0 ? -1 : 0;
-                }
-                TICKS.add(new double[]{px, zx, zy, health, hit, dead});
-                boolean ground = zy <= 0;
-                double walk = dead < 0 && ground && hit > 0 ? ZOMBIE_SPEED / 20 * (1 - 0.546) : 0;
-                vx -= walk;
-                zx += vx;
-                zy = Math.max(0, zy + vy);
-                vx *= ground ? 0.546 : 0.91;
-                vy = zy <= 0 ? 0 : (vy - 0.08) * 0.98;
-                // 吹き飛んだ分だけ少し前へ詰める
-                if (dead < 0 && hit >= 6 && hit < 9) {
-                    px += RUN_SPEED / 20;
-                }
-                hit++;
-                dead += dead >= 0 ? 1 : 0;
-            }
         }
     }
 
@@ -148,18 +138,11 @@ final class MobAuraPreviews {
         final int H = 96, FEET = 80;
         ground(s, m, GRASS, COLS, H);
         // 右から実際の速さで歩いてくる → 殴られてノックバック → その場で止まる
-        float start = 122, reach = 62;
-        long hit = (long) ((start - reach) / 16.0 / ZOMBIE_SPEED * 1000);
-        float zx;
-        if (t < hit) {
-            zx = (float) (start - t / 1000.0 * ZOMBIE_SPEED * 16);
-        } else {
-            zx = reach + (float) (ease(span(t, hit, hit + 250)) * 7);
-        }
+        long hit = ZOMBIE_HIT;
+        float zx = t < hit ? zombieWalkX(t) : ZOMBIE_REACH + pushed(t, hit);
         // この表示が ON のときは、殴られても赤くならない(水色の発光だけ)
         boolean invul = t >= hit && t < hit + 500;
-        double sw = span(t, hit - 90, hit + 90);
-        biped(m, Who.PLAYER, 38, FEET, true, pose().still().right(t >= hit - 90 && t < hit + 90 ? swing(sw) : 0).left(0));
+        biped(m, Who.PLAYER, 38, FEET, true, pose().still().right(punch(t, hit)).left(0));
         double arms = -Math.PI / 1.5;
         Pose zp = t < hit ? pose().walk(t / 1000.0 * ZOMBIE_SPEED / 1.6) : pose().still();
         // 無敵時間中は枠ではなく水色に光る

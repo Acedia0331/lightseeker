@@ -19,8 +19,8 @@ import net.minecraft.util.Identifier;
 /**
  * SaveQueue の見本。クイックセーブ → 石の斧で原木を掘る → クリーパーに爆破されて吹き飛ぶ → クイックロードで一瞬でセーブした時に戻る
  * → 今度は振り返って、斧と剣のクリティカルでクリーパーを倒す。
- * 下に防具・ハート・ホットバー(OmniHUD の見本と同じ)、アクションバーに QuickSave と同じ文字。
- * ダメージは Explosion.collectBlocksAndDamageEntities と同じ計算(イージー・鉄の防具一式)。吹き飛ぶ強さだけ、木を越えないよう半分にしている。
+ * アクションバーに QuickSave と同じ文字。
+ * 吹き飛ぶ強さは、木を越えないよう半分にしている。
  */
 final class QuickSavePreviews {
     private QuickSavePreviews() {
@@ -28,8 +28,8 @@ final class QuickSavePreviews {
 
     private static final int COLS = 8, ROWS = 6;
     private static final int W = COLS * 16, H = ROWS * 16;
-    /** 地面の高さ(足元)。HUD は OmniHUD の見本(高さ 96)と同じ並びを下へずらして描く。高さを 8→6 マスにした(他の見本と同じ 4:3。上の空を詰めた) */
-    private static final int FEET = H - 44, HUD_DY = H - OmniScene.H;
+    /** 地面の高さ(足元)。爆発の穴が見えるように、下に 2.75 マスぶん残す。高さを 8→6 マスにした(他の見本と同じ 4:3。上の空を詰めた) */
+    private static final int FEET = H - 44;
 
     private static final Identifier GRASS = id("block/grass_block_side");
     private static final Identifier DIRT = id("block/dirt");
@@ -77,12 +77,6 @@ final class QuickSavePreviews {
     private static final double CRATER_R = 2.2;
     /** ロードで戻るブロックの数(えぐれた地面 + 掘った原木) */
     private static final int RESTORED = craterCount() + 1;
-
-    /**
-     * 爆発のダメージ(Explosion: 影響 = 1 - 距離/6、(int)((影響^2 + 影響)/2 * 7 * 6 + 1))= 28。
-     * イージーで 28/2 + 1 = 15、鉄の防具一式(防御 15)で 15 * (1 - (15 - 15/2)/25) = 10.5 → 体力 9.5(ハートは切り上げて 10)
-     */
-    private static final int HEALTH_AFTER = 10, ARMOR = 15;
 
     private static MinecraftClient mc() {
         return MinecraftClient.getInstance();
@@ -158,9 +152,9 @@ final class QuickSavePreviews {
     }
 
     /**
-     * アクションバー(InGameHud: 画面の下から 68、影なし、60 tick 表示して最後の 20 tick で消える)。
+     * アクションバー(InGameHud: 影なし、60 tick 表示して最後の 20 tick で消える)。人と重ならないように、地面の真ん中の高さに出す。
      * 1 行だと見本の幅に入らないので、名前と(数)の 2 行に分ける。
-     * 見本は小さく空の上では読めないので、バニラの「背景の不透明度」を全部の文字に付けたとき(drawTextBackground)と同じ黒い帯を敷く
+     * 見本は小さく土の上では読みにくいので、バニラの「背景の不透明度」を全部の文字に付けたとき(drawTextBackground)と同じ黒い帯を敷く
      */
     private static void actionBar(MatrixStack m, String name, String counts, long since) {
         name = Lang.t(name);
@@ -181,7 +175,7 @@ final class QuickSavePreviews {
         RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
         float sc = Math.min(0.75F, (W - 6) / (float) Math.max(tr.getWidth(a), tr.getWidth(b)));
         m.push();
-        m.translate(W / 2.0F, H - 68, 400);
+        m.translate(W / 2.0F, (FEET + H) / 2.0F + sc, 400); // 帯は上へ 12、下へ 10
         m.scale(sc, sc, 1);
         int bg = ((int) (0x80 * alpha / 255.0)) << 24;
         DrawableHelper.fill(m, -tr.getWidth(a) / 2 - 2, -12, tr.getWidth(a) / 2 + 2, -1, bg);
@@ -189,16 +183,6 @@ final class QuickSavePreviews {
         tr.draw(m, a, -tr.getWidth(a) / 2.0F, -10, 0xFFFFFF | (alpha << 24));
         tr.draw(m, b, -tr.getWidth(b) / 2.0F, 1, 0xFFFFFF | (alpha << 24));
         m.pop();
-    }
-
-    /** 防具の値(InGameHud: ハートの 10 上。2 で 1 つ、1 で半分) */
-    private static void armorBar(MatrixStack m, int armor) {
-        PreviewScene.flat();
-        mc().getTextureManager().bindTexture(DrawableHelper.GUI_ICONS_TEXTURE);
-        for (int i = 0; i < 10; i++) {
-            int u = i * 2 + 1 < armor ? 34 : i * 2 + 1 == armor ? 25 : 16;
-            DrawableHelper.drawTexture(m, OmniScene.LEFT + i * 8, OmniScene.BASE - 10, 0, u, 9, 9, 9, 256, 256);
-        }
     }
 
     /** 0〜1 をなめらかに */
@@ -360,9 +344,7 @@ final class QuickSavePreviews {
                     double fuse = clamp((Math.min(p, HIT2) + SAVE - CREEPER_STOP) / 1500.0);
                     double white = fuse > 0 && ((int) (fuse * 10)) % 2 == 1 ? Math.max(0.5, Math.min(1, fuse)) : 0;
                     boolean hurt = p >= HIT1 && p < HIT1 + 500 || p >= HIT2;
-                    // 死んで倒れる角度(LivingEntityRenderer: sqrt((死んでからの tick - 1) / 20 * 1.6) * 90、最大 90)
-                    double deadTicks = (p - HIT2) / 50.0;
-                    double tilt = p >= HIT2 ? Math.min(1, Math.sqrt(Math.max(0, (deadTicks - 1) / 20 * 1.6))) * 90 : 0;
+                    double tilt = p >= HIT2 ? PreviewScene.deathTilt((p - HIT2) / 50.0) : 0;
                     if (p < DEAD) {
                         s.model(m, PreviewScene.Kind.CREEPER, cx, cfeet, true,
                                 new PreviewScene.Pose(g < CREEPER_STOP ? g / 1000.0 * 1.6 : 0, 0, hurt, white, fuse * fuse * fuse).tilt(tilt));
@@ -422,16 +404,6 @@ final class QuickSavePreviews {
                     s.explosion(m, BLAST_X + 6, FEET, 28, e - 0.08);
                     s.explosion(m, BLAST_X, FEET - 12, 32, e - 0.16);
                 }
-                m.pop();
-                // HUD: 防具・ハート・ホットバー(石の斧、拾った原木、石の剣)
-                m.push();
-                m.translate(0, HUD_DY, 0);
-                int sel = loaded && p >= SWITCH ? 2 : 0;
-                OmniScene.hotbar(m, OmniScene.LEFT, new ItemStack[]{AXE, !loaded && t >= PICKUP ? LOG_ITEM : ItemStack.EMPTY, SWORD}, sel);
-                armorBar(m, ARMOR);
-                long since = t - BLAST;
-                boolean blink = blasted && since < 1000 && ((1000 - since) / 150) % 2 == 1;
-                OmniScene.hearts(m, blasted ? HEALTH_AFTER : 20, 20, blink, false);
                 m.pop();
                 // アクションバー(QuickSave と同じ文字)
                 if (loaded) {

@@ -308,9 +308,9 @@ final class MobModels {
         Pose turn(double deg) { turn = (float) deg; return this; }
         /** スペクテイター(PlayerEntityRenderer と同じく頭だけ。半透明) */
         boolean spectator;
-        /** 倒れる角度(度)。LivingEntityRenderer.setupTransforms と同じく、体の向きの軸で横に倒す */
-        float fall;
-        Pose fall(double deg) { fall = (float) deg; return this; }
+        /** 死んで倒れる角度(度)。PreviewScene.Pose.tilt と同じく、画面の中で足元を中心に後ろへ倒れる */
+        float tilt;
+        Pose tilt(double deg) { tilt = (float) deg; return this; }
         Pose spectator(boolean s) { spectator = s; return this; }
         /** 怒って剣を振り上げて走るピグリン(CrossbowPosing.method_29351 と同じ角度) */
         Pose swordUp(double ageTicks) {
@@ -418,9 +418,9 @@ final class MobModels {
         m.push();
         try {
             m.translate(px, feet, z);
+            m.multiply(Vector3f.POSITIVE_Z.getDegreesQuaternion(facingRight ? -p.tilt : p.tilt));
             m.scale(16, 16, -16);
             m.multiply(Vector3f.POSITIVE_Y.getDegreesQuaternion((facingRight ? -90 : 90) + p.turn));
-            m.multiply(Vector3f.POSITIVE_Z.getDegreesQuaternion(p.fall));
             m.translate(0, -1.5D, 0);
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true);
