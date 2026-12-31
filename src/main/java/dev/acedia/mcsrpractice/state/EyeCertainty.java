@@ -20,10 +20,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 計算は StrongholdRanker.certainty1 / certainty2(Ninjabrain Bot と同じ考え方で lightseeker 用に書いたもの)。
  * 正しく測る = 測った角度の誤差が、設定の標準偏差の正規分布に収まる(ボート測量が使えるときはボートσ)。
  *
- * 1投目: まだ投げていなければ、今の位置から投げて今の位置で測った場合。
+ * 測る角度 = 測る位置(画面の位置)から見た、アイが止まる位置(サーバー側の投げた位置から要塞へ12ブロック)の向き(measuredYaw)。
+ *        投げた位置と測る位置がずれている(desync・投げた後に動いた)と、アイは近いので向きが大きく変わり、確率が下がる。
+ * 1投目: まだ投げていなければ、サーバーの位置から投げて今の位置で測った場合。歩いている間は、止まって投げた場合(ずれなし)。
  *        投げた後は、F3+C で測った位置(まだ測っていなければ今の位置)から見た場合。
- *        アイの向きは投げた位置から要塞への向きなので、投げた後に動くとずれて確率が下がる。
- * 2投目: 1投目を投げた後、今の位置から2投目を投げて今の位置で測った場合(1投目は測った位置、測っていなければ投げた位置)。
+ *        測らないままアイが消えたら、投げた瞬間の画面の位置で測ったものとする。
+ * 2投目: 1投目を投げた後、今の位置から2投目を投げて今の位置で測った場合(1投目は測った位置、測っていなければ投げた瞬間の画面の位置)。
  *        2投目を投げた後は、その測った位置(まだなら今の位置)。3投目を投げたら、それを新しい1投目にする。
  *        表示するのは、1投目のアイが消えて(割れた・落ちた)、1投目の位置から横に 1 ブロック以上動いたあと(showSecond)。
  * 2投目を F3+C で測って、そのアイが消えたら: 2投目の数字だけにする(finished)。20 秒たったら投げる前に戻す。
@@ -61,7 +63,10 @@ public final class EyeCertainty {
 
     /** 投げた1回分 */
     private static final class Throw {
+        /** アイが出た位置(サーバー側) */
         final double tx, tz;
+        /** 投げた瞬間の画面の位置。分からなければアイが出た位置 */
+        final double cx, cz;
         final net.minecraft.entity.Entity eye;
         final BlockPos stronghold;
         final World world;
@@ -69,9 +74,11 @@ public final class EyeCertainty {
         double mx = Double.NaN, mz = Double.NaN;
         boolean logged;
 
-        Throw(net.minecraft.entity.Entity eye, BlockPos stronghold, World world) {
+        Throw(net.minecraft.entity.Entity eye, BlockPos stronghold, World world, double cx, double cz) {
             this.tx = eye.getX();
             this.tz = eye.getZ();
+            this.cx = Double.isNaN(cx) ? tx : cx;
+            this.cz = Double.isNaN(cz) ? tz : cz;
             this.eye = eye;
             this.stronghold = stronghold;
             this.world = world;
@@ -80,6 +87,11 @@ public final class EyeCertainty {
 
         boolean measured() {
             return !Double.isNaN(mx);
+        }
+
+        /** (x,z) で測ったときの角度 */
+        double yawFrom(double x, double z) {
+            return measuredYaw(x, z, tx, tz, stronghold.getX(), stronghold.getZ());
         }
     }
 
@@ -102,6 +114,10 @@ public final class EyeCertainty {
     /** 要塞を探しているワールド(サーバーが止まって探し終わらなくても、次のワールドではまた探せるように) */
     private volatile ServerWorld locating;
     private int cooldown;
+    /** 歩いている間の見分け(止まってから MOVE_TICKS たつまで。サーバーに位置が届くのを待つ分) */
+    private static final int MOVE_TICKS = 3;
+    private double lastX = Double.NaN, lastZ = Double.NaN;
+    private int moveTicks;
     /** 投げるたびに増やす。前の投げで計算した数字を出さない */
     private volatile int generation;
     private int shownGeneration;
@@ -109,10 +125,10 @@ public final class EyeCertainty {
     private EyeCertainty() {
     }
 
-    /** アイの行き先が決まったとき(BoatEye.onServerEyeTarget から。サーバーのスレッド) */
-    public void onThrow(net.minecraft.entity.Entity eye, BlockPos stronghold) {
+    /** アイの行き先が決まったとき(BoatEye.onServerEyeTarget から。サーバーのスレッド)。cx,cz = 投げた瞬間の画面の位置(分からなければ NaN) */
+    public void onThrow(net.minecraft.entity.Entity eye, BlockPos stronghold, double cx, double cz) {
         World world = eye.world;
-        Throw t = new Throw(eye, stronghold.toImmutable(), world);
+        Throw t = new Throw(eye, stronghold.toImmutable(), world, cx, cz);
         Throw f = firstThrow;
         boolean fresh = f != null && f.world == world && t.ms - f.ms < THROW_KEEP_MS;
         if (fresh && secondThrow == null) {
@@ -184,6 +200,15 @@ public final class EyeCertainty {
         if (!visible) {
             return;
         }
+        double stepX = p.getX() - lastX, stepZ = p.getZ() - lastZ;
+        lastX = p.getX();
+        lastZ = p.getZ();
+        // 0.03 ブロック未満の動きはサーバーに送られず、ずれとして残るので、歩いたことにしない
+        if (stepX * stepX + stepZ * stepZ > 9.0E-4D) {
+            moveTicks = MOVE_TICKS;
+        } else if (moveTicks > 0) {
+            moveTicks--;
+        }
         locate(sw, p.getBlockPos());
         final int now = generation;
         if (now != shownGeneration) {
@@ -198,7 +223,9 @@ public final class EyeCertainty {
         // アイはサーバーの位置から出るので、「今投げたら」の投げる位置はそこ
         // サーバー側のプレイヤーの位置を直接使う(鉄ブーツと同じ)
         net.minecraft.server.network.ServerPlayerEntity serverPlayer = ServerView.player(mc);
-        final double sx = serverPlayer != null ? serverPlayer.getX() : px, sz = serverPlayer != null ? serverPlayer.getZ() : pz;
+        // 歩いている間は、サーバーに位置が届くまでの差が必ずあるので、ずれに数えない
+        final boolean synced = serverPlayer == null || moveTicks > 0;
+        final double sx = synced ? px : serverPlayer.getX(), sz = synced ? pz : serverPlayer.getZ();
         final Throw t1 = f, t2 = f == null ? null : secondThrow;
         final boolean after = done;
         final BlockPos near = nearestWorld == sw ? nearest : null;
@@ -228,7 +255,8 @@ public final class EyeCertainty {
 
     /** まだ投げていないとき: サーバーの位置(sx,sz)から投げて、今の位置で測る(位置を送っていない分だけずれる) */
     private static double fresh(double px, double pz, double sx, double sz, BlockPos near, double sigma) {
-        return near == null ? Double.NaN : StrongholdRanker.certainty1(px, pz, yaw(sx, sz, near), sigma, chunk(near));
+        return near == null ? Double.NaN : StrongholdRanker.certainty1(px, pz,
+                measuredYaw(px, pz, sx, sz, near.getX(), near.getZ()), sigma, chunk(near));
     }
 
     /** {1投目, 2投目} */
@@ -236,20 +264,24 @@ public final class EyeCertainty {
         if (t1 == null) {
             return new double[]{fresh(px, pz, sx, sz, near, sigma), Double.NaN};
         }
-        double yaw1 = yaw(t1.tx, t1.tz, t1.stronghold);
-        // 1投目: 測った位置(まだなら今の位置)から見た、投げた位置からの向き
-        double first = StrongholdRanker.certainty1(t1.measured() ? t1.mx : px, t1.measured() ? t1.mz : pz, yaw1, sigma, chunk(t1.stronghold));
-        // 2投目: 1投目は測った位置(まだなら投げた位置)で測ったものとする
-        double o1x = t1.measured() ? t1.mx : t1.tx;
-        double o1z = t1.measured() ? t1.mz : t1.tz;
+        // 1投目を測った位置(まだなら投げた瞬間の画面の位置)
+        double o1x = t1.measured() ? t1.mx : t1.cx;
+        double o1z = t1.measured() ? t1.mz : t1.cz;
+        // まだ測っていなくてアイが残っている間は、今の位置で測った場合
+        boolean here = !t1.measured() && !t1.eye.removed;
+        double fx = here ? px : o1x, fz = here ? pz : o1z;
+        double first = StrongholdRanker.certainty1(fx, fz, t1.yawFrom(fx, fz), sigma, chunk(t1.stronghold));
+        double yaw1 = t1.yawFrom(o1x, o1z);
         double second = Double.NaN;
         if (t2 != null) {
-            double o2x = t2.measured() ? t2.mx : px;
-            double o2z = t2.measured() ? t2.mz : pz;
-            second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, o2x, o2z, yaw(t2.tx, t2.tz, t2.stronghold), sigma,
+            boolean here2 = !t2.measured() && !t2.eye.removed;
+            double o2x = t2.measured() ? t2.mx : here2 ? px : t2.cx;
+            double o2z = t2.measured() ? t2.mz : here2 ? pz : t2.cz;
+            second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, o2x, o2z, t2.yawFrom(o2x, o2z), sigma,
                     chunk(t1.stronghold));
         } else if (near != null) {
-            second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, px, pz, yaw(sx, sz, near), sigma, chunk(t1.stronghold));
+            second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, px, pz,
+                    measuredYaw(px, pz, sx, sz, near.getX(), near.getZ()), sigma, chunk(t1.stronghold));
         }
         return new double[]{first, second};
     }
@@ -292,8 +324,15 @@ public final class EyeCertainty {
         return Double.isNaN(v) ? "" : String.format(java.util.Locale.ROOT, "%.1f", v * 100);
     }
 
-    private static double yaw(double x, double z, BlockPos s) {
-        return StrongholdRanker.yawTo(x, z, s.getX(), s.getZ());
+    /**
+     * (mx,mz) から見た、アイが止まる位置の向き。アイは (tx,tz) から出て、要塞 (sx,sz) へ12ブロック進んだ所で止まる
+     * (12ブロック以内なら要塞の位置。EyeOfEnderEntity.moveTowards)
+     */
+    static double measuredYaw(double mx, double mz, double tx, double tz, double sx, double sz) {
+        double dx = sx - tx, dz = sz - tz;
+        double len = Math.sqrt(dx * dx + dz * dz);
+        double k = len > 0 ? BoatEye.eyeTravelDistance(dx, dz) / len : 0.0D;
+        return StrongholdRanker.yawTo(mx, mz, tx + dx * k, tz + dz * k);
     }
 
     private static long chunk(BlockPos s) {

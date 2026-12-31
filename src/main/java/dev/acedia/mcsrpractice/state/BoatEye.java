@@ -420,7 +420,7 @@ public final class BoatEye {
         }
         Target t = new Target(pos.toImmutable(), eye.getEntityId(), eye.getX(), eye.getZ(), cx, cz, eye.world);
         target = t;
-        EyeCertainty.INSTANCE.onThrow(eye, pos);
+        EyeCertainty.INSTANCE.onThrow(eye, pos, cx, cz);
         RECENT.add(t);
         while (RECENT.size() > 16) {
             RECENT.remove(0);
