@@ -200,9 +200,12 @@ public final class TrajectoryRenderer {
      * 描画するフレームの位置に合わせた当たり判定。getBoundingBox は tick ごと(20回/秒)にしか動かないので、
      * そのまま描くとガタガタする。バニラがエンティティを描くのと同じく、前の tick との間を tickDelta で補間する。
      */
+    /** 今のフレームの補間の割合(WorldRendererMixin) */
+    public static float tickDelta = 1.0F;
+
     public static net.minecraft.util.math.Box renderBox(net.minecraft.entity.Entity e) {
         net.minecraft.util.math.Box b = e.getBoundingBox();
-        float td = MinecraftClient.getInstance().getTickDelta();
+        float td = tickDelta;
         double dx = (e.lastRenderX + (e.getX() - e.lastRenderX) * td) - e.getX();
         double dy = (e.lastRenderY + (e.getY() - e.lastRenderY) * td) - e.getY();
         double dz = (e.lastRenderZ + (e.getZ() - e.lastRenderZ) * td) - e.getZ();

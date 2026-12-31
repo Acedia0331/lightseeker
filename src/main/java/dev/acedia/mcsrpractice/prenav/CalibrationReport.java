@@ -13,12 +13,13 @@ import java.util.zip.GZIPOutputStream;
 final class CalibrationReport {
     static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
     static Path root(){return MinecraftClient.getInstance().runDirectory.toPath().resolve("config/mcsrpractice/prenav");}
+    /** 1件でも測れた、一番新しい結果(途中で止めたものも。測定した直後の表示と同じ) */
     static JsonObject latest() {
         if(!Files.isDirectory(root()))return null;
         try(Stream<Path> dirs=Files.list(root())){
             List<Path> candidates=new ArrayList<>();dirs.filter(Files::isDirectory).forEach(p->candidates.add(p.resolve("results.json")));candidates.sort(Comparator.comparing(Path::toString).reversed());
             // 読めない results.json(手で直した・書き込みが途中で止まった)は飛ばして、その前の結果を使う
-            for(Path p:candidates)if(Files.isRegularFile(p)){try{JsonObject r=new JsonParser().parse(new String(Files.readAllBytes(p),StandardCharsets.UTF_8)).getAsJsonObject();if(r.has("status") && r.get("status").getAsString().equals("completed"))return r;}catch(Exception e){dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Prenav previous result: "+p,e);}}
+            for(Path p:candidates)if(Files.isRegularFile(p)){try{JsonObject r=new JsonParser().parse(new String(Files.readAllBytes(p),StandardCharsets.UTF_8)).getAsJsonObject();if(PrenavResults.measuredCases(r)>0)return r;}catch(Exception e){dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Prenav previous result: "+p,e);}}
         }catch(Exception e){dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.warn("Prenav previous result",e);}return null;
     }
     static void save(Path directory,JsonObject report)throws IOException {
@@ -91,7 +92,7 @@ final class CalibrationReport {
     }
 
     private static String cell(double[] v, int rounds) {
-        return "<td>" + Lang.f1(v[0]) + (rounds < 2 ? "" : "<small>" + Lang.f1(v[1]) + "〜" + Lang.f1(v[2]) + "</small>") + "</td>";
+        return "<td>" + Lang.f1(v[0]) + (rounds < 2 ? "" : "<small>" + PrenavResults.range(v[1], v[2]) + "</small>") + "</td>";
     }
 
     private static String text(String s) {

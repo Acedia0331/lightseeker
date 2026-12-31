@@ -1,5 +1,6 @@
 package dev.acedia.mcsrpractice.analysis;
 
+import dev.acedia.mcsrpractice.config.PracticeConfig;
 import dev.acedia.mcsrpractice.mixin.BrainAccessor;
 import dev.acedia.mcsrpractice.mixin.ItemEntityAccessor;
 import dev.acedia.mcsrpractice.mixin.MemoryAccessor;
@@ -19,6 +20,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.tag.ItemTags;
 import net.minecraft.world.GameRules;
 
 import java.util.ArrayList;
@@ -88,13 +90,19 @@ public final class PiglinMonitor {
         }
     }
 
-    public volatile Progress progress = new Progress(0, 0);
+    private static final Progress NONE = new Progress(0, 0);
+    public volatile Progress progress = NONE;
 
     // サーバースレッドだけで触る
     private Cause pendingCause;
     private boolean brokeContainer;
     /** 怒った理由。エンティティ id ではなく UUID で覚える(読み込み直し・クイックロードで id が変わっても残る)。怒りはセーブデータに残るので、ワールドを出ても消さない */
-    private final Map<UUID, Cause> causes = new HashMap<>();
+    private final Map<UUID, Cause> causes = new LinkedHashMap<UUID, Cause>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<UUID, Cause> eldest) {
+            return size() > 512; // 長く遊んでも増え続けないように、古いものから消す
+        }
+    };
     private int cooldown;
 
     private PiglinMonitor() {
@@ -121,9 +129,7 @@ public final class PiglinMonitor {
     }
 
     public void onBecomeAngry(PiglinEntity piglin) {
-        if (causes.size() > 512) {
-            causes.clear(); // 長く遊んでも増え続けないように
-        }
+        causes.remove(piglin.getUuid()); // 新しいものとして入れ直す
         causes.put(piglin.getUuid(), pendingCause != null ? pendingCause : Cause.OTHER);
     }
 
@@ -161,6 +167,11 @@ public final class PiglinMonitor {
         if (player == null || player.world != world) {
             return;
         }
+        if (!PracticeConfig.piglinDisplay) {
+            snapshot = Collections.emptyMap();
+            progress = NONE;
+            return;
+        }
         if (--cooldown > 0) {
             return;
         }
@@ -193,7 +204,7 @@ public final class PiglinMonitor {
         }
         snapshot = map;
         snapshotWorld = world;
-        progress = readProgress(world, piglins);
+        progress = PracticeConfig.piglinAdmireLine ? readProgress(world, piglins) : NONE;
     }
 
     /** 大人のピグリンが交易中の金インゴットと、移動せずに拾える金インゴット(バニラの拾う範囲 = 当たり判定の横 1 ブロック)を数える */
@@ -208,8 +219,11 @@ public final class PiglinMonitor {
                 continue; // 子供は金を受け取っても交易しない
             }
             Brain<?> brain = p.getBrain();
-            if (p.getOffHandStack().getItem() == Items.GOLD_INGOT) {
-                gold++;
+            // 金ブロックや金の装備も同じ時間だけ眺めて、その間は次の金を拾わない(数えるのは交易に使う金インゴットだけ)
+            if (p.getOffHandStack().getItem().isIn(ItemTags.PIGLIN_LOVED)) {
+                if (p.getOffHandStack().getItem() == Items.GOLD_INGOT) {
+                    gold++;
+                }
                 Optional<? extends Memory<?>> admire = ((BrainAccessor) brain).mcsrpractice$getMemories().get(MemoryModuleType.ADMIRING_ITEM);
                 free[i] = admire != null && admire.isPresent()
                         ? (int) Math.min(ADMIRE_TICKS, ((MemoryAccessor) admire.get()).mcsrpractice$getExpiry()) : 1;

@@ -45,7 +45,7 @@ public final class MobHealthRenderer {
 
     public static void render() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!PracticeConfig.mobHealth || mc.world == null || mc.player == null) {
+        if (!PracticeConfig.mobHealth || mc.world == null || mc.player == null || mc.options.hudHidden) {
             return;
         }
         Camera camera = mc.gameRenderer.getCamera();

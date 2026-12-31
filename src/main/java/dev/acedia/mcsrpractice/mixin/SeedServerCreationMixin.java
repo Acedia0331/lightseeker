@@ -22,11 +22,16 @@ public abstract class SeedServerCreationMixin {
         dev.acedia.mcsrpractice.seed.world.SeedWorldHooks.creation(args);
     }
 
-    /** 遊ぶワールドを作るときは、裏で確かめている途中の1つが終わるまで待つ(生成の共有の状態を同時に触らない) */
+    /**
+     * 遊ぶワールドを作るときは、裏の確認をやめて、終わるまで待つ(生成の共有の状態を同時に触らない)。
+     * SeedQueue のように、ゲームのサーバーにしないままワールドを作る mod もあるので、ここで探すのも止める
+     */
     @Inject(method = "createWorlds", at = @At("HEAD"))
     private void seedpicker$waitVerifier(WorldGenerationProgressListener listener, CallbackInfo ci) {
-        if (!((Object) this instanceof dev.acedia.mcsrpractice.seed.verify.HeadlessWorld))
-            dev.acedia.mcsrpractice.seed.verify.BackgroundVerifier.awaitIdle(60_000L);
+        if ((Object) this instanceof dev.acedia.mcsrpractice.seed.verify.HeadlessWorld) return;
+        dev.acedia.mcsrpractice.seed.world.SeedPlay.worldCreating();
+        dev.acedia.mcsrpractice.seed.verify.BackgroundVerifier.stop();
+        dev.acedia.mcsrpractice.seed.verify.BackgroundVerifier.awaitIdle(60_000L);
     }
 
     @Inject(method = "createWorlds", at = @At("TAIL"))

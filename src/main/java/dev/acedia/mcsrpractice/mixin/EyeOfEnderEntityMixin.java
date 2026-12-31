@@ -27,6 +27,6 @@ public abstract class EyeOfEnderEntityMixin {
     /** アイが落ちる・割れるまでの時間(tick の 80 を設定の秒数 × 20 に) */
     @ModifyConstant(method = "tick", constant = @Constant(intValue = 80))
     private int mcsrpractice$lifetime(int original) {
-        return dev.acedia.mcsrpractice.config.PracticeConfig.eyeLifetimeSec * 20;
+        return dev.acedia.mcsrpractice.config.PracticeConfig.eyeLifetimeSeconds() * 20;
     }
 }

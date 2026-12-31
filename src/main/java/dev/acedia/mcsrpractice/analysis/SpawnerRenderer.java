@@ -25,7 +25,7 @@ public final class SpawnerRenderer {
         MinecraftClient mc = MinecraftClient.getInstance();
         SpawnerMonitor.Snapshot s = SpawnerMonitor.INSTANCE.current;
         if (mc.world == null || mc.player == null || s == null || PracticeConfig.spawnerMode != PracticeConfig.DisplayLevel.ICON
-                || s.world != ServerView.world(mc) || System.currentTimeMillis() - s.ms >= 1500L) {
+                || mc.options.hudHidden || s.world != ServerView.world(mc)) {
             return;
         }
         Camera camera = mc.gameRenderer.getCamera();

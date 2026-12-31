@@ -104,6 +104,14 @@ public final class SeedPlay {
         return note;
     }
 
+    /** 探している間に、ほかのワールドを作り始めたか(サーバーのスレッドから書く) */
+    private static volatile boolean otherWorld;
+
+    /** ワールドを作り始めた(サーバーのスレッド)。探している途中なら、次の tick でやめる */
+    public static void worldCreating() {
+        otherWorld = true;
+    }
+
     /** 画面のボタン。ワールドの外からだけ */
     public static void start(MinecraftClient mc) {
         if (active()) return;
@@ -129,6 +137,7 @@ public final class SeedPlay {
         timeout = false;
         note = null;
         ownSearch = false;
+        otherWorld = false;
         step = Step.SEARCHING;
     }
 
@@ -351,6 +360,11 @@ public final class SeedPlay {
         if (mc.world != null || mc.getServer() != null) {
             cancel();
             note = Lang.t("ほかのワールドに入ったので、探すのをやめました");
+            return;
+        }
+        if (otherWorld) {
+            cancel();
+            note = Lang.t("ほかのワールドを作り始めたので、探すのをやめました");
             return;
         }
         SeedPicker p = SeedPicker.game();

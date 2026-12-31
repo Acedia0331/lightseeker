@@ -17,7 +17,6 @@ import net.minecraft.item.Items;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.LiteralText;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -215,19 +214,8 @@ public final class TrajectoryPredictor {
         hangRenderDistance = -1;
         ProjectileTracker.TickingSnapshot snap = snapshotFor(mc);
         if (PracticeConfig.enableHang && kind == ProjectileKind.ENDER_PEARL
-                && snap != null && snap.radius >= 0 && center.landed()) {
-            int far = 0;
-            List<Vec3d> pts = center.points;
-            for (int i = 0; i < pts.size() - 1; i++) {
-                Vec3d q = pts.get(i);
-                int d = Math.max(Math.abs((MathHelper.floor(q.x) >> 4) - snap.playerChunkX),
-                        Math.abs((MathHelper.floor(q.z) >> 4) - snap.playerChunkZ));
-                far = Math.max(far, d);
-            }
-            // 動くチャンクの範囲を far-1 以下にすれば、着地前に範囲外へ出て止まる
-            int rd = mc.options.viewDistance;
-            int need = rd - (snap.radius - (far - 1));
-            hangRenderDistance = far >= 1 ? need : -1;
+                && snap != null && center.landed()) {
+            hangRenderDistance = PearlHang.renderDistance(center.points, snap.playerChunkX, snap.playerChunkZ, snap.always);
         }
 
         if (trajectoryAim) ProjectileTracker.publishShown(kind, paths);

@@ -132,19 +132,24 @@ final class PrenavUi {
         out.add(Row.slider("mobの総数", () -> PracticeConfig.prenavMobTotal, v -> PracticeConfig.prenavMobTotal = v,
                 0, 200, 1, v -> String.valueOf(v), SettingDocs.PRENAV_SETTINGS));
         out.add(Row.slider("測定する周数", () -> PracticeConfig.prenavRounds, v -> PracticeConfig.prenavRounds = v,
-                1, 10, 1, v -> Lang.t("%s周", v), SettingDocs.PRENAV_ROUNDS));
+                1, 10, 1, PrenavResults::roundsText, SettingDocs.PRENAV_ROUNDS));
         // 探索を開始する・目標を設定する と同じく、真ん中の「測定を開始する」ボタン。ワールドの中ではグレーアウト
         out.add(Row.action(() -> "測定を開始する", () -> {
             if (PrenavResults.canStart()) {
                 try {
                     PrenavResults.start(PrenavResults.suite, false);
                 } catch (RuntimeException e) {
-                    PrenavResults.imageStatus = e.getMessage();
+                    PrenavResults.failure = e.getMessage();
                 }
             }
         }, SettingDocs.PRENAV_START)
                 .docFn(() -> PrenavResults.canStart() ? SettingDocs.PRENAV_START : SettingDocs.PRENAV_IN_WORLD)
                 .when(PrenavResults::canStart));
+        if (PrenavResults.failure != null) {
+            Row why = Row.info(() -> "§c" + PrenavResults.failure, null);
+            why.wide = true;
+            out.add(why);
+        }
     }
 
     /** スポナーの種類の説明(測る項目の数) */

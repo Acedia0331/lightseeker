@@ -129,9 +129,13 @@ public final class PracticeConfig {
     }
     /** アイが落ちる・割れるまでの秒数(標準 4 秒 = 80 tick) */
     public static int eyeLifetimeSec = 4;
-    // アイコンの上に小さく添える数字(「アイコンの数字」を項目ごとに分けた)
-    /** 測れるか黄色のときの予測のずれ(px)(ボート測量) */
-    public static boolean iconNumBoat = true;
+    public static final int EYE_LIFETIME_VANILLA = 4;
+    /** 上の秒数を使うか。OFF ならバニラの 4 秒 */
+    public static boolean eyeLifetime = false;
+
+    public static int eyeLifetimeSeconds() {
+        return eyeLifetime ? eyeLifetimeSec : EYE_LIFETIME_VANILLA;
+    }
     /** 投げたエンダーアイを、投げた瞬間に同期していたかで色分けして囲む */
     public static boolean eyeSyncOutline = false;
     /** プレイヤーの内部値(3つに分けた): 隠し満腹度 / 消耗度 / 燃焼時間 */
@@ -305,7 +309,6 @@ public final class PracticeConfig {
     public static int seedWorlds() {
         return Math.max(1, Math.min(Math.min(seedPickerWorlds, SEED_WORLDS_MAX), seedThreads()));
     }
-    public static int seedPickerLimit = 100000;
     /** 探すシードの並びの乱数種。0 なら初めて探すときに PC ごとの乱数にして保存する(SeedPicker.ensureRandomSeed) */
     public static long seedPickerRandomSeed = 0L;
 
@@ -332,7 +335,6 @@ public final class PracticeConfig {
         seedPlayDifficulty = intProp(p, "seedpicker.difficulty", seedPlayDifficulty, 0, 3);
         seedPickerThreads = intProp(p, "seedpicker.threads", seedPickerThreads, 1, 64);
         seedPickerWorlds = intProp(p, "seedpicker.worlds", seedPickerWorlds, 1, SEED_WORLDS_MAX);
-        seedPickerLimit = intProp(p, "seedpicker.limit", seedPickerLimit, 1, Integer.MAX_VALUE);
         try { seedPickerRandomSeed = Long.parseLong(p.getProperty("seedpicker.randomSeed", "0").trim()); }
         catch (NumberFormatException e) { seedPickerRandomSeed = 0L; }
         trajectory = !"OFF".equals(get(p, "mode", "NORMAL"));
@@ -367,6 +369,8 @@ public final class PracticeConfig {
         exhaustionMode = DisplayLevel.parse(p.getProperty("state.exhaustionMode"), exhaustionMode);
         fireMode = DisplayLevel.parse(p.getProperty("state.fireMode"), fireMode);
         eyeLifetimeSec = intProp(p, "state.eyeLifetimeSec", eyeLifetimeSec, 4, 20);
+        // スイッチがなかった版の設定では、4 秒以外を選んでいれば ON
+        eyeLifetime = Boolean.parseBoolean(p.getProperty("state.eyeLifetime", String.valueOf(eyeLifetimeSec != EYE_LIFETIME_VANILLA)));
         boatMeasure = Boolean.parseBoolean(p.getProperty("ninjabrain.boatMeasure", String.valueOf(boatMeasure)));
         boatCorrection = Boolean.parseBoolean(p.getProperty("state.boatCorrection", String.valueOf(boatCorrection)));
         boolean timingOn = boatMode != DisplayLevel.OFF;
@@ -444,7 +448,6 @@ public final class PracticeConfig {
         }
         routePearl = Boolean.parseBoolean(p.getProperty("route.pearl", String.valueOf(routePearl)));
         modLanguage = p.getProperty("language", modLanguage);
-        iconNumBoat = Boolean.parseBoolean(p.getProperty("state.iconNum.boat", String.valueOf(iconNumBoat)));
         mobHealth = Boolean.parseBoolean(p.getProperty("state.mobHealth", String.valueOf(mobHealth)));
         mobInvulnerability = Boolean.parseBoolean(p.getProperty("state.mobInvulnerability", String.valueOf(mobInvulnerability)));
         nbResolutionHeight = (int) doubleProp(p, "ninjabrain.resolutionHeight", nbResolutionHeight, 1, 16384);
@@ -475,7 +478,6 @@ public final class PracticeConfig {
         p.setProperty("seedpicker.difficulty", String.valueOf(seedPlayDifficulty));
         p.setProperty("seedpicker.threads", String.valueOf(seedPickerThreads));
         p.setProperty("seedpicker.worlds", String.valueOf(seedPickerWorlds));
-        p.setProperty("seedpicker.limit", String.valueOf(seedPickerLimit));
         p.setProperty("seedpicker.randomSeed", String.valueOf(seedPickerRandomSeed));
         p.setProperty("trajectory.mode", trajectory ? "NORMAL" : "OFF");
         p.setProperty("trajectory.dispersion", String.valueOf(dispersion));
@@ -509,6 +511,7 @@ public final class PracticeConfig {
         p.setProperty("state.exhaustionMode", exhaustionMode.name());
         p.setProperty("state.fireMode", fireMode.name());
         p.setProperty("state.eyeLifetimeSec", String.valueOf(eyeLifetimeSec));
+        p.setProperty("state.eyeLifetime", String.valueOf(eyeLifetime));
         p.setProperty("ninjabrain.boatMeasure", String.valueOf(boatMeasure));
         p.setProperty("state.boatCorrection", String.valueOf(boatCorrection));
         p.setProperty("state.boatAngleCheck", String.valueOf(boatAngleCheck));
@@ -564,7 +567,6 @@ public final class PracticeConfig {
         p.setProperty("route.when", routeWhen.name());
         p.setProperty("route.pearl", String.valueOf(routePearl));
         p.setProperty("language", modLanguage);
-        p.setProperty("state.iconNum.boat", String.valueOf(iconNumBoat));
         p.setProperty("state.mobHealth", String.valueOf(mobHealth));
         p.setProperty("state.mobInvulnerability", String.valueOf(mobInvulnerability));
         p.setProperty("ninjabrain.resolutionHeight", String.valueOf(nbResolutionHeight));

@@ -23,6 +23,16 @@ public final class ServerView {
         return server.getPlayerManager().getPlayer(mc.player.getUuid());
     }
 
+    /** このワールドにいる、自分のプレイヤー(LAN に公開しているときのほかの人は見ない)。いなければ null。サーバースレッドから */
+    public static ServerPlayerEntity host(ServerWorld world) {
+        for (ServerPlayerEntity p : world.getPlayers()) {
+            if (world.getServer().isHost(p.getGameProfile())) {
+                return p;
+            }
+        }
+        return null;
+    }
+
     /** クライアントが今いるディメンションのサーバー側ワールド */
     public static ServerWorld world(MinecraftClient mc) {
         IntegratedServer server = mc.getServer();

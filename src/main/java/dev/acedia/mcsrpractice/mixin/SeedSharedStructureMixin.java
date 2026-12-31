@@ -12,7 +12,7 @@ import net.minecraft.world.gen.feature.StructureFeature;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 
-/** 要塞・ネザー要塞の部品の並びは、1つずつ決める(SharedGeneration) */
+/** 要塞・ネザー要塞・エンドシティの部品の並びは、1つずつ決める(SharedGeneration) */
 @Mixin(StructureFeature.class)
 public abstract class SeedSharedStructureMixin {
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -20,7 +20,7 @@ public abstract class SeedSharedStructureMixin {
             target = "Lnet/minecraft/structure/StructureStart;init(Lnet/minecraft/world/gen/chunk/ChunkGenerator;Lnet/minecraft/structure/StructureManager;IILnet/minecraft/world/biome/Biome;Lnet/minecraft/world/gen/feature/FeatureConfig;)V"))
     private void seedpicker$init(StructureStart start, ChunkGenerator generator, StructureManager templates, int x, int z, Biome biome, FeatureConfig config) {
         Object self = this;
-        if (!SharedGeneration.disabled && (self == StructureFeature.STRONGHOLD || self == StructureFeature.FORTRESS)) {
+        if (!SharedGeneration.disabled && (self == StructureFeature.STRONGHOLD || self == StructureFeature.FORTRESS || self == StructureFeature.END_CITY)) {
             synchronized (self) {
                 start.init(generator, templates, x, z, biome, config);
             }

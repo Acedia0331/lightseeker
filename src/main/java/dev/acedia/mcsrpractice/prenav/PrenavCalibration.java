@@ -86,6 +86,7 @@ public final class PrenavCalibration {
             PrenavResults.ensureMeasureSettings();request=new CalibrationRequest(kind,pigSweep);
             wantFov=request.fov;wantRd=request.rd;wantEd=request.ed/100.0;wantFps=request.fps;wantMobs=request.mobs;
             cases=new ArrayList<>(CalibrationCase.suite(kind,pigSweep));if(wantMobs>0)cases.removeIf(cc->cc.hidden>0);limitMs=pigSweep?CalibrationCase.PIG_COUNTS.length*45*60*1000L:(long)(45*60*1000L*Math.max(1.0,cases.size()/88.0));limitMs=(long)(limitMs*Math.max(1.0,repetitions()/3.0)); // 88項目・3周まで45分。項目や周数が多ければその分のばす
+            limitMs=Math.max(limitMs,frameLimitMs(cases.size()*repetitions(),wantFps)); // フレームレートが低いと、決まった枚数を測るのに時間がかかる
             shuffleSeed=System.nanoTime();Collections.shuffle(cases,new Random(shuffleSeed));
             // フォルダ名は lightseeker-prenav-日時、表示名は「prenav測定 日時」。測定が終わったらワールドは消す
             worldName=net.minecraft.util.FileNameUtil.getNextUniqueName(mc.getLevelStorage().getSavesDirectory(),"lightseeker-prenav-"+LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")),"");
@@ -214,6 +215,8 @@ public final class PrenavCalibration {
     private static IllegalStateException settingsChanged(String item){
         return new IllegalStateException(Lang.t("測定中に設定が変わったため中止しました(%s)。設定を確認して、最初から測り直してください。", item));
     }
+    /** 1件は待つ60枚と測る60枚。地形の読み込みなどに5秒足し、全体に3割の余裕を見る */
+    static long frameLimitMs(int measurements,int fps){return (long)(measurements*(120_000.0/Math.max(1,fps)+5_000.0)*1.3);}
     public String progressText(){return CalibrationProgress.active(rows==null?0:rows.size(),cases==null?0:cases.size()*repetitions());}
     private void resetStage(){hideChat(MinecraftClient.getInstance(),false);measuring=false;stageFrames=0;stageStarted=System.currentTimeMillis();lastVisits=-1;frames=new JsonArray();previousTimes.clear();}
     private void place(ServerWorld w,BlockPos p,net.minecraft.block.BlockState s){w.setBlockState(p,s,3);placed.add(p);}
@@ -253,7 +256,7 @@ public final class PrenavCalibration {
         try {if(settings!=null)settings.restore(mc);active=false;if(directory!=null){save(status,error);report.addProperty("runtime_settings_restored",settings==null || settings.restored(mc));CalibrationReport.save(directory,report);}}
         catch(Throwable e){active=false;dev.acedia.mcsrpractice.McsrPracticeClient.LOGGER.error("Prenav cleanup",e);}
         // 結果は設定画面の Spawner ESP の「prenav基準値の自動測定」に出す
-        PrenavResults.set(report);
+        PrenavResults.finished(report);
         mc.openScreen(dev.acedia.mcsrpractice.gui.ui.PracticeUi.openCard(new TitleScreen(),"prenav"));
     }
     /**

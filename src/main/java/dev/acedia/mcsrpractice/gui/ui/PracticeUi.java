@@ -766,9 +766,19 @@ public class PracticeUi extends Screen {
                 while (hits.size() > hitsBefore) {
                     hits.remove(hits.size() - 1);
                 }
-                DrawableHelper.fill(m, x + 6, ry, x + w - 6, ry + rh, 0xA0151A20);
+                shade(m, x + 6, ry, x + w - 6, ry + rh);
             }
             ry += rh;
+        }
+    }
+
+    /** 選べない行を暗くする。アイテムの絵は手前(奥行き)に描かれるので、奥行きを見ずに重ねる */
+    private static void shade(MatrixStack m, int x1, int y1, int x2, int y2) {
+        boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        DrawableHelper.fill(m, x1, y1, x2, y2, 0xA0151A20);
+        if (depth) {
+            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
         }
     }
 
@@ -777,6 +787,9 @@ public class PracticeUi extends Screen {
                 .append(' ').append(c.group.sub);
         for (Row r : c.rows.get()) {
             hay.append(' ').append(r.label);
+            if (r.second != null) {
+                hay.append(' ').append(r.second.label);
+            }
             if (r.chips != null) {
                 for (Chip ch : r.chips) {
                     hay.append(' ').append(ch.label);

@@ -30,7 +30,7 @@ public abstract class ServerWorldMixin {
         SyncMonitor.INSTANCE.onServerTick(self);
         dev.acedia.mcsrpractice.state.GhostItems.INSTANCE.onServerTick(self);
         dev.acedia.mcsrpractice.analysis.OneCycleJudge.INSTANCE.onServerTick(self);
-        net.minecraft.server.network.ServerPlayerEntity player = self.getPlayers().isEmpty() ? null : self.getPlayers().get(0);
+        net.minecraft.server.network.ServerPlayerEntity player = dev.acedia.mcsrpractice.state.ServerView.host(self);
         if (player != null) {
             dev.acedia.mcsrpractice.analysis.SpawnerMonitor.INSTANCE.onServerTick(self, player);
             dev.acedia.mcsrpractice.analysis.PiglinMonitor.INSTANCE.onServerTick(self, player);

@@ -5,6 +5,7 @@ import net.minecraft.client.render.WorldRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(WorldRenderer.class)
@@ -21,9 +22,23 @@ public abstract class WorldRendererMixin {
         TrajectoryRenderer.render();
         dev.acedia.mcsrpractice.state.StateRenderer.render();
         dev.acedia.mcsrpractice.record.RouteRenderer.render();
+        dev.acedia.mcsrpractice.analysis.SpawnerRenderer.render();
+    }
+
+    /** このフレームの補間の割合。一時停止中は止めたときの値のまま(MinecraftClient.getTickDelta は止まらない) */
+    @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private float mcsrpractice$tickDelta(float tickDelta) {
+        TrajectoryRenderer.tickDelta = tickDelta;
+        return tickDelta;
+    }
+
+    /** mob の頭の上の表示は、バニラの名札と同じく水やガラスより先に描く(後から描くと、水やガラスの奥にあるものは消える) */
+    @Inject(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;draw()V", ordinal = 0, shift = At.Shift.AFTER))
+    private void mcsrpractice$renderMobLabels(CallbackInfo ci) {
+        if (dev.acedia.mcsrpractice.prenav.PrenavCalibration.isActive() || dev.acedia.mcsrpractice.state.PieGuard.quiet()) return;
         dev.acedia.mcsrpractice.analysis.MobHealthRenderer.render();
         dev.acedia.mcsrpractice.analysis.PiglinRenderer.render();
-        dev.acedia.mcsrpractice.analysis.SpawnerRenderer.render();
     }
 
     /** スポナー探知: ゲームがこのフレームで使う視錐台(サブチャンクの描画判定に使うもの)を覚える */

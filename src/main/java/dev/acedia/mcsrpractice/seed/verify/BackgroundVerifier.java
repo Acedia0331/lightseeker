@@ -79,7 +79,7 @@ public final class BackgroundVerifier {
                 thread.setPriority(Thread.MIN_PRIORITY);
                 thread.start();
             }
-            LOCK.notifyAll();
+            if (!same) LOCK.notifyAll(); // 毎 tick 呼ばれるので、変わったときだけ起こす
         }
     }
 
@@ -162,7 +162,7 @@ public final class BackgroundVerifier {
             if (waiting.isEmpty()) {
                 synchronized (LOCK) {
                     try {
-                        LOCK.wait(500);
+                        LOCK.wait(200); // 新しい候補が来ていないか見に行く間隔
                     } catch (InterruptedException e) {
                         return;
                     }
@@ -193,8 +193,9 @@ public final class BackgroundVerifier {
             }
             long t0 = System.nanoTime();
             boolean pass = false, done = false;
-            GenerationThreads generation = GenerationThreads.acquire(threads.getAsInt());
+            GenerationThreads generation = null;
             try {
+                generation = GenerationThreads.acquire(threads.getAsInt());
                 // 選んだ直後に、ほかのスレッドが確かめ終えていることがある
                 if (!unverified(f, d).contains(seed)) throw new java.util.concurrent.CancellationException("already verified");
                 VerificationEnvironment.use(generation.executor);
@@ -214,20 +215,24 @@ public final class BackgroundVerifier {
             } finally {
                 VerificationCancel.end();
                 VerificationEnvironment.use(null);
-                generation.release();
+                if (generation != null) generation.release();
+                long nanos = System.nanoTime() - t0;
+                boolean count;
+                int sharing;
                 synchronized (LOCK) {
-                    // 見込み時間の計算に使うので、同時に確かめている分だけ割る
-                    if (done && epoch == requestEpoch)
-                        picker().statistics.verified(f, d, pass, (System.nanoTime() - t0) / running.size());
+                    sharing = running.size();
                     running.remove(seed);
-                    if (done && filter == f && epoch == requestEpoch) {
+                    count = done && epoch == requestEpoch;
+                    if (count && filter == f) {
                         checked++;
                         if (pass) passed++;
-                        lastNanos = System.nanoTime() - t0;
-                        totalNanos += lastNanos;
+                        lastNanos = nanos;
+                        totalNanos += nanos;
                     }
                     LOCK.notifyAll();
                 }
+                // ファイルに書くので、ほかのスレッドを待たせないように外で。見込み時間の計算に使うので、同時に確かめている分だけ割る
+                if (count) picker().statistics.verified(f, d, pass, nanos / sharing);
             }
         }
     }

@@ -661,14 +661,14 @@ final class BoatPreviews {
     // ------------------------------------------------------------ アイが割れるまでの時間
 
     /**
-     * アイを投げて F3+C で測る。アイは飛び終わった後、行き先の近くで浮いたまま、設定した秒数(PracticeConfig.eyeLifetimeSec)で割れる。
+     * アイを投げて F3+C で測る。アイは飛び終わった後、行き先の近くで浮いたまま、設定した秒数(PracticeConfig.eyeLifetimeSeconds)で割れる。
      * 下の帯に、投げてからの秒数を出す
      */
     private static long lifeShown = -1, lifeStart;
 
     static Preview eyeLife() {
         return (dh, m, x, y, w) -> {
-            long life = PracticeConfig.eyeLifetimeSec * 1000L;
+            long life = PracticeConfig.eyeLifetimeSeconds() * 1000L;
             final long throwAt = 800, measure = throwAt + 2800;
             // 秒数を変えたら最初から
             if (life != lifeShown) {

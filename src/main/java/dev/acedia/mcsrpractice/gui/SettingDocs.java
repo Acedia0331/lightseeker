@@ -55,14 +55,16 @@ public final class SettingDocs {
     public static final String SYNC_ICON = "クライアント側とサーバー側のプレイヤーの位置が同期されているかを表示します。\n"
             + "アイを投げた後は、アイを投げた瞬間に同期されていたかと、測るまで位置がずれなかったかの表示に切り替わります。\n\n"
             + "{icon:boots_green}同期されている\n"
-            + "{icon:boots_red}位置がずれている";
+            + "{icon:boots_red}位置がずれている\n\n"
+            + "シングルプレイのみ対応。";
     public static final String BOAT_CORRECTION = "Ninjabrain Botに入力する補正の回数を表示します。\n"
             + "ボート測量のときだけ使えます。";
     public static final String EYE_LIFETIME = "アイを投げてから割れるまでの時間を変更します。\n"
             + "バニラは4秒です。\n"
             + "シングルプレイのみ対応。";
     public static final String EYE_CERTAINTY = "その瞬間にアイを投げて正しく測ったときに、要塞を特定できる確率を表示します。\n"
-            + "2投目以降は「55%→98%」のように並べます。\n"
+            + "1投目を投げた後は「55%→98%」のように、2投目の確率を並べます。\n"
+            + "2投目を測ってアイが消えると、2投目の確率だけを20秒間表示します。\n"
             + "動いている間など、同期がとれていない時は灰色で表示します。\n"
             + "シングルプレイのみ対応。";
     public static final String NB_STD_NORMAL = "ボート測量を使わずに測るときの設定値です。\n"
@@ -126,11 +128,8 @@ public final class SettingDocs {
             + "{icon:seconds_red}周りが満杯で湧かない\n"
             + "{icon:seconds_gray}遠すぎて止まっている\n\n"
             + "シングルプレイのみ対応。";
-    public static final String BARTER = "交易の進み具合を表示します。\n\n"
-            + "上の数字  金を眺めているピグリンの数\n"
-            + "下のバー  交易品を落とすまでの残り時間(一番早いもの)\n\n"
+    public static final String PIGLIN = "ピグリンの怒り状態と、交易の進行状態を表示します。\n"
             + "シングルプレイのみ対応。";
-    public static final String PIGLIN = "ピグリンの怒り状態と、交易の進行状態を表示します。";
 
     // ---- ルート(自分の線)
     public static final String ROUTE = "プレイヤーの通過したルートを白い線で表示します。\n"
@@ -195,7 +194,7 @@ public final class SettingDocs {
             + "{icon:spawner_other}{icon:zombie}その他";
     public static final String FINDER_PIE = FINDER_VISIBLE_DOC;
     public static final String PIE_HIDE = "円グラフを開いている間、このModのアイコン・文字・軌道線・枠などの表示を止め、円グラフの値がずれる事を防ぎます。";
-    public static final String FINDER_STRIP = "円グラフを閉じている間も、視界内のスポナーのアイコンをホットバーの左に表示します。";
+    public static final String FINDER_STRIP = "円グラフを閉じている間も、視界内のスポナーとチェストのアイコンをホットバーの左に表示します。";
     public static final String FINDER_CHESTS = "プレイヤーから64ブロック以内にチェストのあるサブチャンクが視界内に入ったとき、円グラフの上にチェストのアイコンを表示します。";
 
     // ---- 見た目

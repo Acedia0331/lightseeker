@@ -78,6 +78,10 @@ final class SeedPickerUi {
                         .rows(SeedPickerUi::playRows))
                 .add(new Card("seedow", "オーバーワールド", "", icon(Items.GRASS_BLOCK))
                         .preview(StructurePreviews.overworld())
+                        .active(() -> {
+                            com.google.gson.JsonArray goals = json == null ? null : SeedConditionUi.goals(json, Dim.OVERWORLD, false);
+                            return goals != null && goals.size() > 0;
+                        })
                         .doc(SettingDocs.SEED_OW_EDIT)
                         .rows(() -> conditionRows(Dim.OVERWORLD)))
                 // 中項目の見出しにも構造物の絵。構造物を OFF にしているときは、見出しの名前も灰色
@@ -119,9 +123,13 @@ final class SeedPickerUi {
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
         rs.add(Row.slider("CPUスレッド数", () -> Math.min(PracticeConfig.seedPickerThreads, cores), v -> PracticeConfig.seedPickerThreads = v,
                 1, cores, 1, v -> v + " / " + cores, SettingDocs.SEED_THREADS));
-        // CPUスレッド数より多くはできない(CPUスレッド数を下げている間は、選んだ数より少なく動く)
-        rs.add(Row.slider("ワールド同時生成数", PracticeConfig::seedWorlds, v -> PracticeConfig.seedPickerWorlds = Math.min(v, PracticeConfig.seedThreads()),
-                1, Math.min(PracticeConfig.SEED_WORLDS_MAX, cores), 1, v -> v + " / " + Math.min(PracticeConfig.SEED_WORLDS_MAX, PracticeConfig.seedThreads()), SettingDocs.SEED_WORLDS));
+        // CPUスレッド数より多くはできない。CPUスレッド数を下げている間も選んだ数は残し、右端のままなら書き換えない
+        final int worlds = Math.min(PracticeConfig.SEED_WORLDS_MAX, PracticeConfig.seedThreads());
+        rs.add(Row.slider("ワールド同時生成数", PracticeConfig::seedWorlds, v -> {
+                    if (v < worlds || PracticeConfig.seedPickerWorlds < worlds) {
+                        PracticeConfig.seedPickerWorlds = v;
+                    }
+                }, 1, worlds, 1, v -> v + " / " + worlds, SettingDocs.SEED_WORLDS));
         addMessage(rs);
         // CPUスレッド数と「探索を開始する」の間に、いつも PROGRESS_LINES 行(2 行)ぶんの場所を空けて、探索の進み具合を出す
         // (カーソルを合わせても説明は出さない)

@@ -233,7 +233,9 @@ public final class QuickSave {
             later(w.getServer(), () -> {
                 // 読み込んですぐ外れたチャンクは、次に読み込まれた時まで待つ
                 if (snap == sn && pend.pending && w.getChunkManager().getWorldChunk(cp.x, cp.z, false) != null) {
-                    applyCopy(sn, w, cp, pend, null);
+                    Map<UUID, Entity> restored = new HashMap<>();
+                    applyCopy(sn, w, cp, pend, restored);
+                    dev.acedia.mcsrpractice.analysis.PiglinMonitor.INSTANCE.restoreCauses(sn.piglinCauses, restored);
                 }
             });
         }
@@ -546,6 +548,7 @@ public final class QuickSave {
             changes.clear();
             changeCount = 0;
             overflow = false;
+            dev.acedia.mcsrpractice.state.EyeCertainty.INSTANCE.reset();
             RunRecorder.INSTANCE.serverEvent("quickload", "", String.valueOf(blocks), String.valueOf(entities));
             // クライアント: ハートの表示を一瞬で合わせる・SpeedRunIGT のタイマーを戻す
             hudHealthTarget = s.player.health;

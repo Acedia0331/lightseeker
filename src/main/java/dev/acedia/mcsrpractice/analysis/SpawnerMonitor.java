@@ -4,6 +4,7 @@ import dev.acedia.mcsrpractice.config.PracticeConfig;
 import dev.acedia.mcsrpractice.mixin.MobSpawnerLogicAccessor;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.MobSpawnerBlockEntity;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -22,7 +23,7 @@ import java.util.Optional;
  * MobSpawnerLogic.update (1.16.1, サーバー):
  * - プレイヤーが requiredPlayerRange(16) 以内にいないと何もしない(待ち時間も減らない)
  * - spawnDelay が 0 より大きければ 1 減らして終わり。0 になった tick にスポーンを試す
- * - 試すとき: スポナーの 1x1x1 を spawnRange(4) 広げた範囲に同じ種類が maxNearbyEntities(6) 以上いれば、
+ * - 試すとき: スポナーの 1x1x1 を spawnRange(4) 広げた範囲に同じクラスの mob が maxNearbyEntities(6) 以上いれば、
  *   何も出さずに待ち時間を引き直す(200〜800tick)
  * - spawnCount(4) 回、スポナーの周り(水平 ±4、上下 -1〜+1)に置けるか試す
  * </pre>
@@ -46,7 +47,6 @@ public final class SpawnerMonitor {
         /** 今ブレイズが湧ける場所の割合(0〜1)。ブレイズ以外は NaN */
         public double open = Double.NaN;
         public ServerWorld world;
-        public final long ms = System.currentTimeMillis();
 
         /** 緑 = 動いている / 赤 = 周りが満杯で湧かない / 灰 = 遠すぎて止まっている */
         public int color() {
@@ -56,6 +56,25 @@ public final class SpawnerMonitor {
 
     public volatile Snapshot current;
     private int cooldown;
+    /** 表示する距離(ブロック)と、その中を全部見るのに必要なチャンク数 */
+    private static final double RANGE = 24.0D;
+    private static final int CHUNKS = 2;
+    /** mob の種類 → クラス。バニラは種類ではなくクラスで数える(ゾンビなら、ハスクや村人ゾンビも入る) */
+    private static final java.util.Map<EntityType<?>, Class<? extends Entity>> CLASSES = new java.util.HashMap<>();
+
+    /** スポナーの周りにいる、湧く mob と同じ仲間の数(MobSpawnerLogic.update の maxNearbyEntities と比べる数) */
+    private static int nearby(ServerWorld world, EntityType<?> type, Box box) {
+        Class<? extends Entity> kind = CLASSES.get(type);
+        if (kind == null) {
+            Entity sample = type.create(world);
+            if (sample == null) {
+                return 0;
+            }
+            kind = sample.getClass();
+            CLASSES.put(type, kind);
+        }
+        return world.getNonSpectatingEntities(kind, box).size();
+    }
 
     private SpawnerMonitor() {
     }
@@ -65,6 +84,10 @@ public final class SpawnerMonitor {
         if (player == null || player.world != world) {
             return;
         }
+        if (PracticeConfig.spawnerMode != PracticeConfig.DisplayLevel.ICON) {
+            current = null;
+            return;
+        }
         if (--cooldown > 0) {
             return;
         }
@@ -72,9 +95,9 @@ public final class SpawnerMonitor {
         int pcx = player.getBlockPos().getX() >> 4;
         int pcz = player.getBlockPos().getZ() >> 4;
         MobSpawnerBlockEntity best = null;
-        double bestD = 24.0D * 24.0D;
-        for (int cx = pcx - 1; cx <= pcx + 1; cx++) {
-            for (int cz = pcz - 1; cz <= pcz + 1; cz++) {
+        double bestD = RANGE * RANGE;
+        for (int cx = pcx - CHUNKS; cx <= pcx + CHUNKS; cx++) {
+            for (int cz = pcz - CHUNKS; cz <= pcz + CHUNKS; cz++) {
                 WorldChunk chunk = world.getChunkManager().getWorldChunk(cx, cz, false);
                 if (chunk == null) {
                     continue;
@@ -116,9 +139,8 @@ public final class SpawnerMonitor {
                 int r = acc.mcsrpractice$getSpawnRange();
                 Box box = new Box(s.pos.getX(), s.pos.getY(), s.pos.getZ(),
                         s.pos.getX() + 1, s.pos.getY() + 1, s.pos.getZ() + 1).expand(r);
-                s.nearby = world.getEntities(type.get(), box, e -> !e.isSpectator()).size();
-                if (type.get() == EntityType.BLAZE && r == SpawnSpace.RANGE
-                        && PracticeConfig.spawnerMode == PracticeConfig.DisplayLevel.ICON) {
+                s.nearby = nearby(world, type.get(), box);
+                if (type.get() == EntityType.BLAZE && r == SpawnSpace.RANGE) {
                     s.open = SpawnSpace.measure(world, s.pos);
                 }
             }

@@ -482,6 +482,19 @@ public final class BoatEye {
     /** ボートを降りた後・アイを投げた後・F3+C で測った後に、アイコンを出しておく時間 */
     private static final long SHOW_AFTER_MS = 20000L;
 
+    /** エンダーアイがホットバーかオフハンドにあるか */
+    static boolean eyeAtHand(ClientPlayerEntity p) {
+        if (p.getOffHandStack().getItem() == net.minecraft.item.Items.ENDER_EYE) {
+            return true;
+        }
+        for (int i = 0; i < 9; i++) {
+            if (p.inventory.getStack(i).getItem() == net.minecraft.item.Items.ENDER_EYE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** アイコンを出す条件: ボートに乗っている / 降りてから 20 秒 / アイを投げてから 20 秒 / F3+C で測ってから 20 秒 */
     public boolean panelVisible(MinecraftClient mc) {
         if (mc.player == null) {
@@ -491,15 +504,8 @@ public final class BoatEye {
             return true;
         }
         // オーバーワールドで、エンダーアイがホットバー(オフハンドも)にある間(どちらの測量方法でも)
-        if (mc.world != null && mc.world.getRegistryKey() == World.OVERWORLD) {
-            if (mc.player.getOffHandStack().getItem() == net.minecraft.item.Items.ENDER_EYE) {
-                return true;
-            }
-            for (int i = 0; i < 9; i++) {
-                if (mc.player.inventory.getStack(i).getItem() == net.minecraft.item.Items.ENDER_EYE) {
-                    return true;
-                }
-            }
+        if (mc.world != null && mc.world.getRegistryKey() == World.OVERWORLD && eyeAtHand(mc.player)) {
+            return true;
         }
         long now = System.currentTimeMillis();
         Target t = currentTarget(mc);
@@ -520,7 +526,7 @@ public final class BoatEye {
             return;
         }
         awaitingRegistration = false;
-        EyeCertainty.INSTANCE.onMeasure(p.getX(), p.getZ());
+        EyeCertainty.INSTANCE.onMeasure(ServerView.world(mc), p.getX(), p.getZ());
         Analysis a = analyze(mc, p.yaw, p.pitch, p.getX(), p.getZ(), false);
         lastMeasurement = a;
         lastMeasurementMs = System.currentTimeMillis();

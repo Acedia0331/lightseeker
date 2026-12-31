@@ -333,8 +333,14 @@ final class SeedConditionUi {
     }
 
     static int distance(JsonObject g) {
-        int max = strings(g, "structures").contains("fortress") ? FORTRESS_MAX_DISTANCE : MAX_DISTANCE;
-        return Math.max(1, Math.min(max, intOf(g, "within_chunks", max == FORTRESS_MAX_DISTANCE ? MID : NEAR)));
+        return distance(g, false);
+    }
+
+    /** any = ネザー要塞で「指定なし」(SeedStructureRows.SPAWN_ANY)も選べるか(廃要塞が ON のとき) */
+    private static int distance(JsonObject g, boolean any) {
+        boolean fortress = strings(g, "structures").contains("fortress");
+        int max = !fortress ? MAX_DISTANCE : any ? SeedStructureRows.SPAWN_ANY : FORTRESS_MAX_DISTANCE;
+        return Math.max(1, Math.min(max, intOf(g, "within_chunks", fortress ? MID : NEAR)));
     }
 
     static String distanceText(int within) {
@@ -560,7 +566,7 @@ final class SeedConditionUi {
      * 目当てを画面の形に直す。直したら true。
      * - 1つの目当てに構造物1種類・同じ構造物は1つの次元に1回まで。前の目当てを優先し、2種類以上あれば
      *   まだほかの目当てで使っていない最初の1つを残す。残せる構造物がない目当ては消す
-     * - 距離は 1〜16 チャンクに収める
+     * - 距離は選べる範囲に収める
      * - 表にないこだわり(前の画面のもの)を消す
      */
     static boolean fixGoals(JsonObject filter) {
@@ -572,6 +578,10 @@ final class SeedConditionUi {
             JsonArray goals = goals(filter, d, false);
             if (goals == null) {
                 continue;
+            }
+            boolean bastion = false;
+            for (JsonElement e : goals) {
+                bastion |= strings(e.getAsJsonObject(), "structures").contains("bastion");
             }
             List<String> used = new ArrayList<>();
             for (int i = 0; i < goals.size(); ) {
@@ -595,8 +605,8 @@ final class SeedConditionUi {
                     changed = true;
                 }
                 int w = intOf(g, "within_chunks", MID);
-                if (w != distance(g) || !g.has("within_chunks")) {
-                    g.addProperty("within_chunks", distance(g));
+                if (w != distance(g, bastion) || !g.has("within_chunks")) {
+                    g.addProperty("within_chunks", distance(g, bastion));
                     changed = true;
                 }
                 changed |= stripUnknown(g, structure(keep));

@@ -376,7 +376,7 @@ final class SpawnerPreviews {
         // 壁越しの枠(実際の表示と同じく、何よりも手前に描く)
         if (box) {
             for (Spawner s : spawners) {
-                outline(v, s.x, s.y, s.z, 0xFFDDDDDD);
+                outline(v, s.x, s.y, s.z, 0xFFB0B0C0);
             }
         }
         RenderSystem.enableCull();

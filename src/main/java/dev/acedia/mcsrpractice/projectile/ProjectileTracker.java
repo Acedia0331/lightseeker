@@ -161,13 +161,16 @@ public final class ProjectileTracker {
         public final int radius;
         public final int playerChunkX;
         public final int playerChunkZ;
+        /** 描画距離に関係なく動き続けるチャンクか */
+        final LongPredicate always;
 
-        TickingSnapshot(RegistryKey<World> dimension, LongSet chunks, int radius, int playerChunkX, int playerChunkZ) {
+        TickingSnapshot(RegistryKey<World> dimension, LongSet chunks, int radius, int playerChunkX, int playerChunkZ, LongPredicate always) {
             this.dimension = dimension;
             this.chunks = chunks;
             this.radius = radius;
             this.playerChunkX = playerChunkX;
             this.playerChunkZ = playerChunkZ;
+            this.always = always;
         }
 
         public boolean isTicking(long chunk) {
@@ -228,8 +231,9 @@ public final class ProjectileTracker {
             }
 
             // エンティティが動くチャンクの一覧
-            if (PracticeConfig.enableHang && world.getTime() % 5 == 0 && !world.getPlayers().isEmpty()) {
-                ServerPlayerEntity p = world.getPlayers().get(0);
+            ServerPlayerEntity p = PracticeConfig.enableHang && world.getTime() % 5 == 0
+                    ? dev.acedia.mcsrpractice.state.ServerView.host(world) : null;
+            if (p != null) {
                 int pcx = MathHelper.floor(p.getX()) >> 4;
                 int pcz = MathHelper.floor(p.getZ()) >> 4;
                 LongSet set = new LongOpenHashSet();
@@ -245,7 +249,7 @@ public final class ProjectileTracker {
                 while (r + 1 <= SCAN_RADIUS && set.contains(ChunkPos.toLong(pcx + r + 1, pcz))) {
                     r++;
                 }
-                ticking = new TickingSnapshot(world.getRegistryKey(), set, r, pcx, pcz);
+                ticking = new TickingSnapshot(world.getRegistryKey(), set, r, pcx, pcz, PearlHang.alwaysTicking(world));
             }
         } catch (Throwable t) {
             McsrPracticeClient.LOGGER.warn("Projectile tracking failed on server tick", t);

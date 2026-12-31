@@ -87,8 +87,9 @@ public final class TrajectoryHud {
             }
             if (hanging > 0) {
                 String s = Lang.t("§dハング中 ×%s", hanging);
-                if (snap != null && snap.radius >= 0 && maxD >= 0) {
-                    s += " " + Lang.t("§7解除: 描画距離 %s 以上", mc.options.viewDistance + (maxD - snap.radius));
+                int release = maxD < 0 ? -1 : PearlHang.releaseDistance(maxD);
+                if (release >= 0) {
+                    s += " " + Lang.t("§7解除: 描画距離 %s 以上", release);
                 }
                 tr.drawWithShadow(matrices, s, sw / 2 + 91 + 6, sh - 31, 0xFFFFFF);
             }
@@ -200,7 +201,7 @@ public final class TrajectoryHud {
         if (p.hangs()) {
             lines.add(Lang.t("§dパールハング: §f%s tick 目に止まる(今の描画距離)", p.hangTick));
         } else if (pred.hangRenderDistance >= 0) {
-            lines.add(Lang.t("§dハングさせるには: §f描画距離 %s 以下 §7(目安)", pred.hangRenderDistance));
+            lines.add(Lang.t("§dパールハング: §f描画距離 %s 以下", pred.hangRenderDistance));
         }
     }
 

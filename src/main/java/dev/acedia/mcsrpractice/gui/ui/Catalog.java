@@ -160,6 +160,7 @@ final class Catalog {
                                 SettingDocs.BOAT_CORRECTION)))
                 .add(new Card("eyelife", "アイが割れるまでの時間", "アイが落ちる・割れるまでの時間を変更する", icon(Items.BLAZE_POWDER))
                         .preview(BoatPreviews.eyeLife())
+                        .master(() -> PracticeConfig.eyeLifetime, v -> PracticeConfig.eyeLifetime = v)
                         .doc(SettingDocs.EYE_LIFETIME)
                         .rows(Row.slider("秒数", () -> PracticeConfig.eyeLifetimeSec, v -> PracticeConfig.eyeLifetimeSec = v,
                                 4, 20, 1, v -> Lang.t("%s秒", v), SettingDocs.EYE_LIFETIME)))

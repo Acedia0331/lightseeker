@@ -35,7 +35,7 @@ public final class PiglinRenderer {
 
     public static void render() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world == null || mc.player == null || !PracticeConfig.piglinDisplay || !PracticeConfig.piglinAngryIcon) {
+        if (mc.world == null || mc.player == null || mc.options.hudHidden || !PracticeConfig.piglinDisplay || !PracticeConfig.piglinAngryIcon) {
             return;
         }
         PiglinMonitor pm = PiglinMonitor.INSTANCE;

@@ -672,22 +672,36 @@ public final class DamageWave {
         WaveRecorder.INSTANCE.boom();
     }
 
+    /** 数えている途中の拍を捨てる */
+    private void resetCount() {
+        beatsPlayed = 0;
+        playedFor = Long.MIN_VALUE;
+        lastIgnored = Long.MIN_VALUE;
+        commitWin = commitCenter = commitGo = lastGoCenter = 0L;
+        cooldownUntil = 0L;
+        pressOffsetMs = Integer.MIN_VALUE;
+        lastExplodedSeen = explodedNanos;
+    }
+
     public void frame(MinecraftClient mc) {
         long now = System.nanoTime();
         float factor = dev.acedia.mcsrpractice.speed.GameSpeed.factor();
         long tickNs = WaveAudioTiming.clientTickNanos(factor);
+        if (mc.isPaused()) {
+            // 一時停止中はサーバーが次のタイミングを出さない。前のものを捨てて、再開したら数え直す
+            beatCue = null;
+            resetCount();
+            return;
+        }
         if (factor != audioFactor) {
             // A count projected at the previous speed cannot be reused across a speed switch.
             audioFactor = factor;
-            beatsPlayed = 0;
-            playedFor = Long.MIN_VALUE;
-            lastIgnored = Long.MIN_VALUE;
-            commitWin = commitCenter = commitGo = lastGoCenter = 0L;
-            cooldownUntil = 0L;
-            pressOffsetMs = Integer.MIN_VALUE;
-            lastExplodedSeen = explodedNanos;
+            resetCount();
         }
         BeatCue cue = beatCue;
+        if (WaveAudioTiming.expired(cue == null ? 0L : cue.windowNanos, now, tickNs)) {
+            cue = null; // サーバーの tick が止まっている(ワールドを出た後など)
+        }
         if (cue != null && cue.factor != factor) return; // wait for a server sample at this speed
         // 爆発した: 押したずれを出す / まだ先の拍は止める
         long exN = explodedNanos;

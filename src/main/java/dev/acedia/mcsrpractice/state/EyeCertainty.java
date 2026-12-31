@@ -3,7 +3,6 @@ package dev.acedia.mcsrpractice.state;
 import dev.acedia.mcsrpractice.config.PracticeConfig;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -100,8 +99,12 @@ public final class EyeCertainty {
     private volatile BlockPos nearest;
     private volatile BlockPos nearestFrom;
     private volatile World nearestWorld;
-    private final AtomicBoolean locating = new AtomicBoolean();
+    /** 要塞を探しているワールド(サーバーが止まって探し終わらなくても、次のワールドではまた探せるように) */
+    private volatile ServerWorld locating;
     private int cooldown;
+    /** 投げるたびに増やす。前の投げで計算した数字を出さない */
+    private volatile int generation;
+    private int shownGeneration;
 
     private EyeCertainty() {
     }
@@ -118,12 +121,20 @@ public final class EyeCertainty {
             firstThrow = t;
             secondThrow = null;
         }
+        generation++;
     }
 
-    /** F3+C で測ったとき(まだ測っていない一番新しい投げに、その位置を入れる) */
-    public void onMeasure(double x, double z) {
+    /** 投げた記録を消す(クイックロード。サーバーのスレッド) */
+    public void reset() {
+        firstThrow = null;
+        secondThrow = null;
+        generation++;
+    }
+
+    /** F3+C で測ったとき(まだ測っていない一番新しい投げに、その位置を入れる)。ほかのディメンションで測った位置は使わない */
+    public void onMeasure(World world, double x, double z) {
         Throw t = secondThrow != null ? secondThrow : firstThrow;
-        if (t != null && !t.measured() && System.currentTimeMillis() - t.ms < 60000L) {
+        if (t != null && t.world == world && !t.measured() && System.currentTimeMillis() - t.ms < 60000L) {
             t.mx = x;
             t.mz = z;
         }
@@ -160,10 +171,12 @@ public final class EyeCertainty {
             second = Double.NaN;
         }
         finished = done;
-        visible = f != null || p.inventory.count(Items.ENDER_EYE) > 0;
+        visible = f != null || BoatEye.eyeAtHand(p);
         if (f == null) {
             showSecond = false;
-        } else if (secondThrow == null) {
+        } else if (s != null) {
+            showSecond = true; // 1投目のアイが消える前に投げても出す
+        } else {
             double ox = f.measured() ? f.mx : f.tx, oz = f.measured() ? f.mz : f.tz;
             double dx = p.getX() - ox, dz = p.getZ() - oz;
             showSecond = f.eye.removed && dx * dx + dz * dz >= SECOND_MOVE * SECOND_MOVE;
@@ -172,6 +185,11 @@ public final class EyeCertainty {
             return;
         }
         locate(sw, p.getBlockPos());
+        final int now = generation;
+        if (now != shownGeneration) {
+            shownGeneration = now;
+            cooldown = 0;
+        }
         if (--cooldown > 0 || !busy.compareAndSet(false, true)) {
             return;
         }
@@ -189,7 +207,12 @@ public final class EyeCertainty {
         final double sigma = boat ? PracticeConfig.nbBoatStd : PracticeConfig.nbStd;
         POOL.execute(() -> {
             try {
-                compute(px, pz, sx, sz, t1, t2, near, sigma);
+                double[] v = compute(px, pz, sx, sz, t1, t2, near, sigma);
+                if (generation != now) {
+                    return; // 計算している間に次を投げた
+                }
+                first = v[0];
+                second = v[1];
                 logIfMeasured(t1, t2, boat, sigma);
                 if (after) {
                     next = fresh(px, pz, sx, sz, near, sigma);
@@ -208,18 +231,18 @@ public final class EyeCertainty {
         return near == null ? Double.NaN : StrongholdRanker.certainty1(px, pz, yaw(sx, sz, near), sigma, chunk(near));
     }
 
-    private void compute(double px, double pz, double sx, double sz, Throw t1, Throw t2, BlockPos near, double sigma) {
+    /** {1投目, 2投目} */
+    private static double[] compute(double px, double pz, double sx, double sz, Throw t1, Throw t2, BlockPos near, double sigma) {
         if (t1 == null) {
-            first = fresh(px, pz, sx, sz, near, sigma);
-            second = Double.NaN;
-            return;
+            return new double[]{fresh(px, pz, sx, sz, near, sigma), Double.NaN};
         }
         double yaw1 = yaw(t1.tx, t1.tz, t1.stronghold);
         // 1投目: 測った位置(まだなら今の位置)から見た、投げた位置からの向き
-        first = StrongholdRanker.certainty1(t1.measured() ? t1.mx : px, t1.measured() ? t1.mz : pz, yaw1, sigma, chunk(t1.stronghold));
+        double first = StrongholdRanker.certainty1(t1.measured() ? t1.mx : px, t1.measured() ? t1.mz : pz, yaw1, sigma, chunk(t1.stronghold));
         // 2投目: 1投目は測った位置(まだなら投げた位置)で測ったものとする
         double o1x = t1.measured() ? t1.mx : t1.tx;
         double o1z = t1.measured() ? t1.mz : t1.tz;
+        double second = Double.NaN;
         if (t2 != null) {
             double o2x = t2.measured() ? t2.mx : px;
             double o2z = t2.measured() ? t2.mz : pz;
@@ -227,9 +250,8 @@ public final class EyeCertainty {
                     chunk(t1.stronghold));
         } else if (near != null) {
             second = StrongholdRanker.certainty2(o1x, o1z, yaw1, sigma, px, pz, yaw(sx, sz, near), sigma, chunk(t1.stronghold));
-        } else {
-            second = Double.NaN;
         }
+        return new double[]{first, second};
     }
 
     /**
@@ -284,9 +306,10 @@ public final class EyeCertainty {
         if (nearestWorld == sw && last != null && last.getSquaredDistance(from) < 16 * 16) {
             return;
         }
-        if (!locating.compareAndSet(false, true)) {
+        if (locating == sw) {
             return;
         }
+        locating = sw;
         final BlockPos at = from.toImmutable();
         sw.getServer().execute(() -> {
             try {
@@ -296,7 +319,9 @@ public final class EyeCertainty {
             } catch (RuntimeException e) {
                 nearest = null;
             } finally {
-                locating.set(false);
+                if (locating == sw) {
+                    locating = null;
+                }
             }
         });
     }

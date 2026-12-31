@@ -217,6 +217,25 @@ public final class SoundVolumes {
 
     private static SoundInstance playing;
 
+    /** バニラの sounds.json で、鳴らす大きさが 1 でないファイル(1.16.1)。試しに鳴らすときも同じ大きさにする */
+    private static final Map<String, Float> FILE_VOLUME = new HashMap<>();
+
+    static {
+        Object[][] volumes = {
+                {"ambient/nether/basalt_deltas/click1", 0.19F}, {"ambient/underwater/enter1", 0.8F}, {"ambient/underwater/exit1", 0.5F},
+                {"ui/toast/challenge_complete", 0.6F},
+                {"item/trident/ground_impact1", 0.9F}, {"item/trident/return1", 0.8F},
+                {"mob/piglin/hurt1", 0.7F}, {"mob/piglin/death1", 0.7F}, {"mob/hoglin/attack1", 0.8F}, {"mob/hoglin/death1", 0.9F},
+                {"mob/irongolem/damage1", 0.8F},
+                {"mob/drowned/idle1", 0.9F}, {"mob/drowned/hurt1", 0.9F}, {"mob/drowned/death1", 0.9F},
+                {"mob/drowned/water/hurt1", 0.9F}, {"mob/drowned/water/death1", 0.9F}, {"mob/dolphin/eat1", 0.75F},
+                {"entity/pufferfish/blow_up1", 0.45F}, {"entity/pufferfish/blow_out1", 0.7F}, {"entity/pufferfish/flop1", 0.3F},
+        };
+        for (Object[] v : volumes) {
+            FILE_VOLUME.put((String) v[0], (Float) v[1]);
+        }
+    }
+
     public static void play(String file) {
         try {
             SoundManager sm = MinecraftClient.getInstance().getSoundManager();
@@ -236,7 +255,7 @@ public final class SoundVolumes {
 
         Trial(String path) {
             super(new Identifier("mcsrpractice", "sound_trial"), SoundCategory.MASTER);
-            file = new Sound("minecraft:" + path, 1.0F, 1.0F, 1, Sound.RegistrationType.FILE, false, false, 16);
+            file = new Sound("minecraft:" + path, FILE_VOLUME.getOrDefault(path, 1.0F), 1.0F, 1, Sound.RegistrationType.FILE, false, false, 16);
             volume = 1.0F;
             pitch = 1.0F;
             looping = true; // 1.16.1 の yarn では looping が「耳元で鳴らす(relative)」

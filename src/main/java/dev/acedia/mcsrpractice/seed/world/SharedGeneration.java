@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  *   <li>要塞・ネザー要塞: 残りの部品の表が1つしかない → 部品の並びを決める間、ほかのワールドを待たせる(StructureFeature)
  *   <li>重み付きのブロック選び: 中身を並べ替えて選ぶ → 選ぶ間、ほかのスレッドを待たせる(WeightedBlockStateProvider)
  *   <li>予約 tick の番号: 同じ番号が出ると片方が消える → 重ならない数え方にする(ScheduledTick)
- *   <li>向きの変換の表: 初めて使うときに作る → 先に全部作っておく
+ *   <li>向きの変換の表・村や廃要塞の部品の表: 初めて使うときに作る → 先に全部作っておく
  * </ul>
  */
 public final class SharedGeneration {
@@ -104,6 +104,7 @@ public final class SharedGeneration {
     /** 裏のワールドを作る前に呼ぶ */
     public static synchronized void prepare() {
         if (prepared) return;
+        net.minecraft.structure.pool.StructurePoolBasedGenerator.init();
         for (DirectionTransformation t : DirectionTransformation.values()) t.map(Direction.NORTH);
         prepared = true;
     }

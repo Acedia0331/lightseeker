@@ -469,12 +469,13 @@ public final class IconHud {
         boolean correction = PracticeConfig.boatCorrectionShown() && corrShown != null && Math.abs(corrShown) <= 15;
         boolean boots = PracticeConfig.boatSyncCheck && shown && b.syncOk != null;
         boolean compass = PracticeConfig.boatMeasure && PracticeConfig.boatAngleCheck && shown;
-        if (shown || certainty || correction) {
-            if (boots || compass) {
-                x -= 10; // 右の列のぶん左へ(ホットバーに重ならないように)
-            }
+        if (boots || compass || certainty || correction) {
+            int column = boots || compass ? 10 : 0; // 右の列のぶん左へ(ホットバーに重ならないように)
+            // 特定率の文字がアイコンからはみ出す幅。右はホットバーに重ならない所まで、左は次のアイコンに重ならない所まで空ける
+            int out = certainty ? Math.max(0, (int) Math.ceil((certaintyWidth(tr, ec) * 0.75D - 16.0D) / 2.0D)) : 0;
+            x -= Math.max(column, out + 2 - 6);
             mc.getItemRenderer().renderGuiItemIcon(EYE, x, y);
-            if (PracticeConfig.boatMeasure && shown) {
+            if (PracticeConfig.boatMeasure) {
                 small(mc, BOAT, x + 8, y + 8);
             }
             if (boots) {
@@ -489,7 +490,7 @@ public final class IconHud {
             if (certainty) {
                 certaintyText(m, tr, ec, x, y);
             }
-            x -= SLOT + 4;
+            x -= Math.max(SLOT + 4, 16 + out + 2);
         }
         x = drawAnalysis(m, mc, tr, p, x, y);
         Internals in = Internals.INSTANCE;
@@ -613,6 +614,15 @@ public final class IconHud {
         m.scale(0.75F, 0.75F, 1.0F);
         tr.drawWithShadow(m, s, -tr.getWidth(s) / 2.0F, 0.0F, color);
         m.pop();
+    }
+
+    /** certaintyText で出す文字の幅(拡大する前) */
+    private static int certaintyWidth(TextRenderer tr, EyeCertainty ec) {
+        if (ec.finished) {
+            return tr.getWidth(percent(ec.second));
+        }
+        return tr.getWidth(percent(ec.first)) + (ec.showSecond && !Double.isNaN(ec.second)
+                ? tr.getWidth("→") + tr.getWidth(percent(ec.second)) : 0);
     }
 
     /** 要塞の特定率をアイコンの下に: 「55%」、2投目を出すときは「55%→100%」、2投目を測ってアイが消えたら「100%」(白) */

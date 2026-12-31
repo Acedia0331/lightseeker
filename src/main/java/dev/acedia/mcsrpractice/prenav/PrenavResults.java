@@ -51,6 +51,8 @@ public final class PrenavResults {
     public static int mode;
     /** 画像の保存の状態(行に出す。null = まだ押していない) */
     public static volatile String imageStatus;
+    /** 1件も測れずに止まった理由(測定を始められなかったときも)。null = なし */
+    public static String failure;
 
     private static JsonObject latest;
     private static boolean searched;
@@ -65,6 +67,20 @@ public final class PrenavResults {
         }
     }
 
+    /** 測定が終わった。1件も測れていなければ前の結果を残し、エラーの理由だけを出す */
+    static void finished(JsonObject report) {
+        if (measuredCases(report) > 0) {
+            set(report);
+            return;
+        }
+        failure = report == null || "cancelled".equals(str(report, "status")) ? null : Lang.t("止まった理由: %s", error(report));
+    }
+
+    /** 測れた件数 */
+    static int measuredCases(JsonObject report) {
+        return report != null && report.has("cases") ? report.getAsJsonArray("cases").size() : 0;
+    }
+
     /** 最後の結果(完了・中止・エラーのどれでも。中止やエラーは測れた分だけ) */
     public static JsonObject latest() {
         if (!searched) {
@@ -75,6 +91,7 @@ public final class PrenavResults {
     }
 
     public static void start(int kind, boolean sweep) {
+        failure = null;
         PrenavCalibration.INSTANCE.start(MinecraftClient.getInstance(), kind, sweep);
     }
 
@@ -201,7 +218,17 @@ public final class PrenavResults {
     /** 画像とブラウザに出す「11/29 13:22 に測定 ・ 3周」。最後まで測れなかったときは、周数の代わりにそのことを書く */
     static String measured(JsonObject r) {
         String inc = incomplete(r);
-        return measuredAt(r) + SEPARATOR + (inc == null ? Lang.t("%s周", rounds(allLines(r))) : inc);
+        return measuredAt(r) + SEPARATOR + (inc == null ? roundsText(rounds(allLines(r))) : inc);
+    }
+
+    /** 「3周」 */
+    public static String roundsText(int n) {
+        return n == 1 && !Lang.japanese() ? "1 round" : Lang.t("%s周", n);
+    }
+
+    /** 「10.0〜12.0」。英語では「10.0–12.0」 */
+    static String range(double min, double max) {
+        return Lang.f1(min) + (Lang.japanese() ? "〜" : "–") + Lang.f1(max);
     }
 
     static final String SEPARATOR = "  ・  ";
@@ -486,7 +513,7 @@ public final class PrenavResults {
             return;
         }
         g.setColor(DIM);
-        g.drawString(String.format(Locale.ROOT, "%.1f〜%.1f", v[1], v[2]), x + bw + 10 + fm.stringWidth("00.0") + 10, y + 14);
+        g.drawString(range(v[1], v[2]), x + bw + 10 + fm.stringWidth("00.0") + 10, y + 14);
     }
 
     private static void legend(Graphics2D g, int x, int y, Color c, String s) {

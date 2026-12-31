@@ -18,6 +18,11 @@ final class WaveAudioTiming {
         return clientTick + steps * period - period / 2;
     }
 
+    /** 狙う瞬間がとっくに過ぎたタイミングか。サーバーは tick ごとに出し直すので、動いている間はこうならない */
+    static boolean expired(long windowNanos, long now, long period) {
+        return windowNanos != 0L && now - windowNanos > period * 2 + 500_000_000L;
+    }
+
     static boolean withinInputWindow(int offsetMs, long period) {
         double halfMs = period / 2_000_000.0D;
         return offsetMs > -halfMs && offsetMs <= halfMs;
