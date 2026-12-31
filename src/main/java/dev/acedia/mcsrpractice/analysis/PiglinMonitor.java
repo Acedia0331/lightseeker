@@ -88,10 +88,9 @@ public final class PiglinMonitor {
 
     // サーバースレッドだけで触る
     private Cause pendingCause;
-    /** 怒った理由。エンティティ id ではなく UUID で覚える(読み込み直し・クイックロードで id が変わっても残る) */
+    /** 怒った理由。エンティティ id ではなく UUID で覚える(読み込み直し・クイックロードで id が変わっても残る)。怒りはセーブデータに残るので、ワールドを出ても消さない */
     private final Map<UUID, Cause> causes = new HashMap<>();
     private int cooldown;
-    private Object lastServer;
 
     private PiglinMonitor() {
     }
@@ -150,10 +149,6 @@ public final class PiglinMonitor {
     public void onServerTick(ServerWorld world, ServerPlayerEntity player) {
         if (player == null || player.world != world) {
             return;
-        }
-        if (world.getServer() != lastServer) {
-            lastServer = world.getServer();
-            causes.clear(); // 理由はディメンションを移っても残し、別のワールドに入ったら消す
         }
         if (--cooldown > 0) {
             return;

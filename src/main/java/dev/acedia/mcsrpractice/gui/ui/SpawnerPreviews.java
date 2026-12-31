@@ -603,16 +603,16 @@ final class SpawnerPreviews {
 
     /** 柱の上・下のブロックを掘り始める時刻と、1 個にかかる時間(ネザーレンガを鉄のツルハシで 10 tick) */
     private static final long MINE_UP = 700, MINE_DOWN = 1500, MINE_MS = 500;
-    /** 4 体湧いて満杯になる時刻、プレイヤーが離れ始める時刻、遠くなって止まる時刻(ms) */
+    /** 4 体湧く時刻、プレイヤーが離れ始める時刻、遠くなって止まる時刻(ms) */
     private static final long SPAWN = 3400, LEAVE = 5400, FAR = LEAVE + 550;
     private static final int FEET = H - 16;
     private static final float SPAWNER_X = 80, PILLAR_X = 48, PLAYER_X = 30;
-    /** ブレイズ {x(px), 足元の高さ(ブロック), 奥行き(スポナーの中心から。ブロック)}。初めの 2 体は前からいて、残りの 4 体が湧く */
-    private static final float[][] BLAZES = {{57, 2.3F, 1.5F}, {114, 2.5F, -1.2F},
+    /** ブレイズ {x(px), 足元の高さ(ブロック), 奥行き(スポナーの中心から。ブロック)}。初めの 1 体は前からいて、残りの 4 体が湧く(合わせて 5 体なので、満杯にはならない) */
+    private static final float[][] BLAZES = {{114, 2.5F, -1.2F},
             {64, 0, -1.8F}, {107, 0, 1.0F}, {70, 1, 2.4F}, {115, 1, -2.2F}};
 
     /**
-     * 緑: プレイヤーが横の柱を掘ると、湧ける場所の割合が上がる → 4 体湧いて周りが 6 体になり、赤 → 離れると灰色で秒数が止まる。
+     * 緑: プレイヤーが横の柱を掘ると、湧ける場所の割合が上がる → ブレイズが湧いて少し下がる → 離れると灰色で秒数が止まる。
      * 割合は、場面のブロック・ブレイズ・プレイヤーの位置から、実際の表示と同じ計算で出す
      */
     static Preview status() {
@@ -654,14 +654,14 @@ final class SpawnerPreviews {
         caged(m, SPAWNER_X + 8, FEET, spin % 360);
         s.block(m, SPAWNER_TEX, SPAWNER_X, FEET - 16, 0.45F);
 
-        int blazes = t < SPAWN ? 2 : BLAZES.length;
+        int blazes = t < SPAWN ? 1 : BLAZES.length;
         for (int i = 0; i < blazes; i++) {
             blaze(m, BLAZES[i][0], FEET - blazeUp(i, t) * 16, t / 50.0F + i * 17);
         }
         if (t >= SPAWN && t < SPAWN + 900L) {
             float[][] at = new float[4][];
             for (int i = 0; i < 4; i++) {
-                at[i] = new float[]{BLAZES[i + 2][0], FEET - BLAZES[i + 2][1] * 16};
+                at[i] = new float[]{BLAZES[i + 1][0], FEET - BLAZES[i + 1][1] * 16};
             }
             particles(m, t - SPAWN, SPAWNER_X + 8, FEET - 8, at);
         }
@@ -687,7 +687,7 @@ final class SpawnerPreviews {
         m.scale(0.5F, 0.5F, 1);
         flat();
         SpawnerRenderer.label(m, mc().getBufferBuilders().getEntityVertexConsumers(), mc().textRenderer, sec,
-                open(t, up, down, blazes, px), SpawnerRenderer.color(!far, blazes >= 6));
+                open(t, up, down, blazes, px), SpawnerRenderer.color(!far, false));
         m.pop();
         flat();
     }
@@ -700,7 +700,7 @@ final class SpawnerPreviews {
 
     /** ふわふわ浮いている高さ(ブロック)。湧いた 4 体は、湧いた所から浮き始める */
     private static float blazeUp(int i, long t) {
-        long from = i < 2 ? 0 : SPAWN;
+        long from = i < 1 ? 0 : SPAWN;
         return BLAZES[i][1] + (float) (1 - Math.cos((t - from) / 1000.0 * Math.PI)) * 0.15F;
     }
 
