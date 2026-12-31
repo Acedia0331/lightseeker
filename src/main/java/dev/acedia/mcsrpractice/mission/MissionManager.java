@@ -285,7 +285,7 @@ public final class MissionManager {
     public void changed(boolean definition) {
         apply(definition);
         if (definition) {
-            sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, ANCHOR_VOLUME); // 目標を決めた
+            sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, ANCHOR_VOLUME); // 目標を決めた
         }
     }
 
@@ -310,7 +310,7 @@ public final class MissionManager {
         m.copyDefinition(draft());
         m.defined = true;
         apply(true);
-        sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, ANCHOR_VOLUME); // 目標を決めた
+        sound(SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, ANCHOR_VOLUME); // 目標を決めた
     }
 
     /** 進み具合を消して、今いるワールドから数え直す(音は鳴らさない) */
